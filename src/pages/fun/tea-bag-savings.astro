@@ -1,11 +1,14 @@
 ---
 import Layout from "../../layouts/Layout.astro";
+import { averageBagPrice, benchmarkDate, markets, money } from "../../data/tea-bag-benchmarks";
+
+const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 const fields = [
     { name: "one", label: "One tea bag", unit: "min", value: 4, min: 0, max: 60, step: 0.1 },
     { name: "two", label: "Two tea bags", unit: "min", value: 2, min: 0, max: 60, step: 0.1 },
-    { name: "salary", label: "Annual salary per person", unit: "GBP", value: 36000, min: 0, max: 10000000, step: 0.01 },
-    { name: "price", label: "Price per tea bag", unit: "GBP", value: 0.05, min: 0, max: 100, step: 0.01 },
+    { name: "salary", label: "Annual salary per person", unit: markets.uk.currency, value: markets.uk.salary, min: 0, max: 10000000, step: 0.01 },
+    { name: "price", label: "Price per tea bag", unit: markets.uk.currency, value: averageBagPrice(markets.uk.teas), min: 0, max: 100, step: 0.0001 },
     { name: "days", label: "Working days per year", unit: "days", value: 225, min: 1, max: 366, step: 1 },
     { name: "brews", label: "Brews per person per day", unit: "cups", value: 2, min: 1, max: 100, step: 1 },
     { name: "people", label: "People making tea", unit: "people", value: 10, min: 1, max: 1000000, step: 1 },
@@ -51,6 +54,54 @@ const fields = [
                 </g>
             </svg>
         </header>
+
+        <section class="panel benchmarks" aria-labelledby="benchmarks-title">
+            <div class="benchmark-head">
+                <div>
+                    <p class="kicker">00 / The pantry</p>
+                    <h2 id="benchmarks-title">What goes into the default brew?</h2>
+                </div>
+                <label class="market-control" for="tea-market">
+                    Country and currency
+                    <select id="tea-market" aria-describedby="market-hint">
+                        {Object.entries(markets).map(([key, market]) => (
+                            <option value={key}>{market.name} ({market.currency})</option>
+                        ))}
+                    </select>
+                </label>
+            </div>
+            <p class="panel-intro" id="market-hint">Changing country resets the calculator to that country's defaults. No currency conversion.</p>
+            <p class="panel-intro">
+                Retail price snapshot compiled <time datetime={benchmarkDate}>{date.format(new Date(benchmarkDate))}</time>.
+                Prices exclude loyalty offers and may vary by store or postcode. This is a small sample, not a national average.
+            </p>
+            {Object.entries(markets).map(([key, market]) => {
+                const pack = money(market);
+                const bag = money(market, 4);
+                return (
+                    <div data-tea-market={key} hidden={key !== "uk"}>
+                        <table>
+                            <caption class="sr-only">{market.name} tea bag price benchmarks</caption>
+                            <thead><tr><th scope="col">Tea / source</th><th scope="col">Bags</th><th scope="col">Pack</th><th scope="col">Per bag</th></tr></thead>
+                            <tbody>
+                                {market.teas.map((tea) => (
+                                    <tr>
+                                        <th scope="row">{tea.name}<small><a href={tea.url}>{tea.retailer}<span class="sr-only"> listing for {tea.name}</span></a></small></th>
+                                        <td>{tea.bags}</td><td>{pack.format(tea.pack)}</td><td>{bag.format(tea.pack / tea.bags)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            <tfoot><tr><th scope="row" colspan="3">Mean per bag (calculator default)</th><td>{bag.format(averageBagPrice(market.teas))}</td></tr></tfoot>
+                        </table>
+                        <p class="salary-benchmark">
+                            <strong>{money(market, 0).format(market.salary)} annual pay default.</strong>{" "}
+                            {market.measure} <a href={market.url}>{market.source}</a>,
+                            published <time datetime={market.release}>{date.format(new Date(market.release))}</time>.
+                        </p>
+                    </div>
+                );
+            })}
+        </section>
 
         <div class="workbench">
             <form id="tea-inputs" class="panel" aria-labelledby="inputs-title">
@@ -205,7 +256,28 @@ const fields = [
     }
 
     button:hover { border-color: var(--brew-accent); }
-    :is(button, input, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    :is(button, input, select, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .benchmarks { margin-top: 1rem; }
+    .benchmark-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.65rem; }
+    .market-control { display: grid; gap: 0.2rem; font-size: 0.8rem; font-weight: 600; }
+    select {
+        min-height: 2.75rem;
+        padding: 0.45rem 0.55rem;
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        background: var(--background);
+        color: var(--text-primary);
+        font: inherit;
+    }
+
+    table { width: 100%; margin-top: 0.7rem; border-collapse: collapse; font-size: 0.82rem; }
+    :is(th, td) { padding: 0.33rem clamp(0.1rem, 0.9vw, 0.65rem); text-align: right; border-bottom: 1px solid var(--border); }
+    th:first-child { padding-inline-start: 0; text-align: left; }
+    table small { margin-inline-start: 0.45rem; color: var(--text-secondary); font-weight: 500; }
+    tfoot { color: var(--brew-accent); font-weight: 700; }
+    .salary-benchmark { margin-top: 0.65rem; font-size: 0.82rem; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
     .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin-top: 1rem; }
     .field { display: flex; flex-direction: column; }
@@ -278,6 +350,7 @@ const fields = [
         .tea-hero { grid-template-columns: 1fr; gap: 0; }
         .brew-art { max-height: 11rem; }
         .workbench { grid-template-columns: 1fr; }
+        table small { display: block; margin-inline-start: 0; }
     }
 
     @media (max-width: 23rem) {
@@ -286,16 +359,42 @@ const fields = [
 </style>
 
 <script>
+    import { averageBagPrice, markets, money } from "../../data/tea-bag-benchmarks";
+
     const form = document.querySelector<HTMLFormElement>("#tea-inputs");
-    const currency = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
-    const number = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
-    const value = (name: string) => document.querySelector<HTMLInputElement>(`#tea-${name}`)?.valueAsNumber ?? NaN;
+    const marketSelect = document.querySelector<HTMLSelectElement>("#tea-market");
+    const field = (name: string) => document.querySelector<HTMLInputElement>(`#tea-${name}`);
+    const value = (name: string) => field(name)?.valueAsNumber ?? NaN;
     const text = (name: string, value: string) => {
         const element = document.getElementById(`tea-${name}`);
         if (element && element.textContent !== value) element.textContent = value;
     };
 
+    function selectedMarket() {
+        const key = marketSelect?.value;
+        return key === "ie" || key === "us" ? key : "uk";
+    }
+
+    function updateMarket() {
+        const key = selectedMarket();
+        const market = markets[key];
+        for (const benchmark of document.querySelectorAll<HTMLElement>("[data-tea-market]")) {
+            benchmark.hidden = benchmark.dataset.teaMarket !== key;
+        }
+        const salary = field("salary");
+        const price = field("price");
+        if (salary) salary.defaultValue = String(market.salary);
+        if (price) price.defaultValue = String(averageBagPrice(market.teas));
+        text("salary-unit", market.currency);
+        text("price-unit", market.currency);
+        form?.reset();
+        render();
+    }
+
     function render() {
+        const market = markets[selectedMarket()];
+        const currency = money(market);
+        const number = new Intl.NumberFormat(market.locale, { maximumFractionDigits: 1 });
         const one = value("one");
         const two = value("two");
         const days = value("days");
@@ -327,5 +426,6 @@ const fields = [
     form?.addEventListener("input", render);
     form?.addEventListener("submit", (event) => event.preventDefault());
     form?.addEventListener("reset", () => requestAnimationFrame(render));
-    render();
+    marketSelect?.addEventListener("change", updateMarket);
+    updateMarket();
 </script>
