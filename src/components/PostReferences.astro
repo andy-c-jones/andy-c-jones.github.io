@@ -3,9 +3,13 @@ import { renderPostReferences } from "../utils/postReferences";
 
 interface Props {
     post: string;
+    idPrefix?: string;
+    demoteHeadings?: boolean;
+    deferApps?: boolean;
 }
 
-const parts = await renderPostReferences(await Astro.slots.render("default"), Astro.props.post);
+const { post, idPrefix, demoteHeadings, deferApps } = Astro.props;
+const parts = await renderPostReferences(await Astro.slots.render("default"), post, { idPrefix, demoteHeadings });
 ---
 
 {parts.map((part) => "html" in part ? (
@@ -16,7 +20,13 @@ const parts = await renderPostReferences(await Astro.slots.render("default"), As
             <strong>{part.app.title}</strong>
             <a href={part.app.href}>Open full page</a>
         </div>
-        <iframe src={`${part.app.href}?embed=1`} title={part.app.title} loading="lazy"></iframe>
+        {deferApps ? (
+            <button type="button" class="fun-embed__load" data-src={`${part.app.href}?embed=1`} data-title={part.app.title}>
+                <span aria-hidden="true">&#9654;</span> Load {part.app.title}
+            </button>
+        ) : (
+            <iframe src={`${part.app.href}?embed=1`} title={part.app.title} loading="lazy"></iframe>
+        )}
     </fun-app-embed>
 ) : (
     <a class="journal-reference" href={part.card.href}>
@@ -30,7 +40,8 @@ const parts = await renderPostReferences(await Astro.slots.render("default"), As
         )}
         <span class="journal-reference__body">
             <span class="profile__eyebrow">{part.card.label}</span>
-            <strong>{part.card.title}</strong>
+            {part.card.title && <strong>{part.card.title}</strong>}
+            {part.card.meta && part.card.date && <time class="journal-reference__preview" datetime={part.card.date}>{part.card.meta}</time>}
             {part.card.credit && <span class="journal-reference__preview">{part.card.credit}</span>}
             {part.card.preview && <span class="journal-reference__preview">{part.card.preview}</span>}
         </span>
@@ -59,6 +70,20 @@ const parts = await renderPostReferences(await Astro.slots.render("default"), As
         };
 
         connectedCallback() {
+            const loader = this.querySelector<HTMLButtonElement>(".fun-embed__load");
+            loader?.addEventListener("click", () => {
+                const frame = document.createElement("iframe");
+                frame.src = loader.dataset.src ?? "";
+                frame.title = loader.dataset.title ?? "Fun project";
+                loader.replaceWith(frame);
+                this.attach();
+                frame.focus();
+            }, { once: true });
+            this.attach();
+        }
+
+        private attach() {
+            this.frame?.removeEventListener("load", this.resizeToApp);
             this.frame = this.querySelector("iframe") ?? undefined;
             this.frame?.addEventListener("load", this.resizeToApp);
             this.resizeToApp();
@@ -97,6 +122,31 @@ const parts = await renderPostReferences(await Astro.slots.render("default"), As
         width: 100%;
         height: 32rem;
         border: 0;
+    }
+
+    .fun-embed__load {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        width: 100%;
+        min-height: 8rem;
+        border: 0;
+        background: var(--surface-muted);
+        color: var(--text-primary);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .fun-embed__load:hover,
+    .fun-embed__load:focus-visible {
+        color: var(--accent);
+    }
+
+    .fun-embed__load:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -3px;
     }
 
     .journal-reference {

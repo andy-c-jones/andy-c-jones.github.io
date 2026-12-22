@@ -1,7 +1,8 @@
 ---
-import { getCollection, render } from "astro:content";
-import PostReferences from "../../components/PostReferences.astro";
-import MarkdownPostsLayout from "../../layouts/MarkdownPostsLayout.astro";
+import { getCollection } from "astro:content";
+import PostArticle from "../../components/PostArticle.astro";
+import RecentPosts from "../../components/RecentPosts.astro";
+import Layout from "../../layouts/Layout.astro";
 import { getEntrySlug } from "../../utils/content";
 
 export const prerender = true;
@@ -14,9 +15,11 @@ export async function getStaticPaths() {
 }
 
 const { entry } = Astro.props;
-const { Content } = await render(entry);
 ---
 
-<MarkdownPostsLayout frontmatter={entry.data} currentSlug={getEntrySlug(entry)}>
-    <PostReferences post={getEntrySlug(entry)}><Content /></PostReferences>
-</MarkdownPostsLayout>
+<Layout pageTitle={entry.data.title}>
+    <section class="profile-layout">
+        <PostArticle entry={entry} />
+        <RecentPosts currentSlug={getEntrySlug(entry)} />
+    </section>
+</Layout>

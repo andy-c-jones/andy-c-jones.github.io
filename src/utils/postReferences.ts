@@ -1,16 +1,18 @@
-import { hastToHtml, htmlToHast, markdownToHast, type HastNode } from "satteri";
+import { hastToHtml, htmlToHast, type HastNode } from "satteri";
 import { funPages } from "../data/fun-pages";
 import { formatJournalDate, getJournalSourceCredit, getJournalThumbnail, journalSourceLabels, parseHttpsUrl } from "./journal";
 import { getJournalEntries, journalSourceAnchor } from "./journalEntries";
+import { markdownPreview } from "./markdownPreview";
 
 type Card = {
     href: string;
-    title: string;
+    title?: string;
     label: string;
     credit?: string;
     thumbnail: string | null;
     preview?: string;
     date?: string;
+    meta?: string;
 };
 
 type Part = { html: string } | { card: Card } | { app: { href: string; title: string } };
@@ -26,20 +28,29 @@ function containsWidgetLink(node: HastNode): boolean {
     return !!widgetLink(node) || ("children" in node && node.children.some(containsWidgetLink));
 }
 
-function textContent(node: HastNode): string {
-    if (node.type === "element" && node.tagName === "br") return " ";
-    return node.type === "text" ? node.value : "children" in node ? node.children.map(textContent).join("") : "";
+type RenderOptions = { idPrefix?: string; demoteHeadings?: boolean };
+
+function scopeNode(node: HastNode, { idPrefix = "", demoteHeadings }: RenderOptions) {
+    if (node.type === "element") {
+        const props = node.properties ?? {};
+        if (typeof props.id === "string") props.id = idPrefix + props.id;
+        if (typeof props.href === "string" && props.href.startsWith("#") && props.href.length > 1) props.href = `#${idPrefix}${props.href.slice(1)}`;
+        for (const key of ["ariaDescribedBy", "ariaLabelledBy"]) {
+            const value = props[key];
+            if (Array.isArray(value)) props[key] = value.map((id) => idPrefix + id);
+        }
+        const level = /^h([1-5])$/.exec(node.tagName)?.[1];
+        if (demoteHeadings && level) node.tagName = `h${Number(level) + 1}`;
+    }
+    if ("children" in node) node.children.forEach((child) => scopeNode(child, { idPrefix, demoteHeadings }));
 }
 
-function previewReflection(body: string) {
-    const text = textContent(markdownToHast(body)).replace(/\s+/g, " ").trim();
-    return text.length > 145 ? `${text.slice(0, 144).replace(/\s+\S*$/, "") || text.slice(0, 144)}…` : text;
-}
-
-export async function renderPostReferences(html: string, post: string): Promise<Part[]> {
-    if (!/journal:|fun:/.test(html)) return [{ html }];
+export async function renderPostReferences(html: string, post: string, options: RenderOptions = {}): Promise<Part[]> {
+    const scoped = !!(options.idPrefix || options.demoteHeadings);
+    if (!scoped && !/journal:|fun:/.test(html)) return [{ html }];
     const root = htmlToHast(html, { fragment: true });
-    if (root.type !== "root" || !containsWidgetLink(root)) return [{ html }];
+    if (scoped) scopeNode(root, options);
+    if (root.type !== "root" || !containsWidgetLink(root)) return [{ html: scoped && root.type === "root" ? hastToHtml(root.children) : html }];
 
     const entries = html.includes("journal:") ? new Map((await getJournalEntries()).map((entry) => [entry.id, entry])) : undefined;
     const parts: Part[] = [];
@@ -99,11 +110,12 @@ export async function renderPostReferences(html: string, post: string): Promise<
         } : {
             card: {
                 href: `/journal/${id}/`,
-                title: formatJournalDate(id),
+                title: entry.data.title,
                 label: "Journal entry",
                 thumbnail: entry.data.sources.map(getJournalThumbnail).find(Boolean) ?? null,
-                preview: previewReflection(entry.body ?? ""),
+                preview: markdownPreview(entry.body ?? ""),
                 date: id,
+                meta: formatJournalDate(id),
             },
         });
     }

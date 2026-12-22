@@ -1,0 +1,136 @@
+---
+interface Props {
+    items: { id: string; title?: string; type: "Post" | "Journal"; date: string; dateLabel: string }[];
+}
+
+const { items } = Astro.props;
+---
+
+<nav aria-label="Jump to a feed entry">
+    <ol class="feed-timeline" role="list">
+        {items.map(({ id, title, type, date, dateLabel }) => (
+            <li data-type={type}>
+                <a href={`#${encodeURIComponent(id)}`}>
+                    <span class="marker" aria-hidden="true"></span>
+                    {type === "Post" ? (
+                        <>
+                            <span class="feed-timeline__title">{title}</span>
+                            <span class="feed-timeline__meta">
+                                <span class="feed-timeline__tag">Post</span>
+                                <time datetime={date}>{dateLabel}</time>
+                            </span>
+                        </>
+                    ) : (
+                        <>
+                            {title ? (
+                                <>
+                                    <span class="feed-timeline__title">{title}</span>
+                                    <span class="feed-timeline__meta"><time datetime={date}>{dateLabel}</time></span>
+                                </>
+                            ) : <time class="feed-timeline__date" datetime={date}>{dateLabel}</time>}
+                            <span class="sr-only"> (Journal)</span>
+                        </>
+                    )}
+                </a>
+            </li>
+        ))}
+    </ol>
+</nav>
+
+<style>
+    .feed-timeline {
+        margin: 0.7rem 0 0 0.3rem;
+        padding: 0;
+        border-inline-start: 1px solid var(--border);
+        list-style: none;
+    }
+
+    .feed-timeline a {
+        display: block;
+        position: relative;
+        padding: 0.25rem 0.45rem 0.25rem 0.85rem;
+        border-radius: 0.3rem;
+        color: var(--text-secondary);
+        font-size: 0.85rem;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    .feed-timeline a:hover,
+    .feed-timeline a:focus-visible {
+        background: var(--surface-muted);
+    }
+
+    .feed-timeline a:hover :is(.feed-timeline__title, .feed-timeline__date),
+    .feed-timeline a:focus-visible :is(.feed-timeline__title, .feed-timeline__date) {
+        text-decoration: underline;
+    }
+
+    .feed-timeline__date {
+        color: var(--text-secondary);
+    }
+
+    .marker {
+        position: absolute;
+        inset-block-start: 0.7rem;
+        inset-inline-start: -0.22rem;
+        width: 0.4rem;
+        height: 0.4rem;
+        border: 1px solid var(--text-secondary);
+        border-radius: 1px;
+        background: var(--surface);
+    }
+
+    [data-type="Post"] {
+        margin-block: 0.45rem;
+    }
+
+    [data-type="Post"] a {
+        padding-block: 0.45rem;
+        border-inline-start: 3px solid var(--accent);
+        background: color-mix(in oklab, var(--accent) 10%, transparent);
+        color: var(--text-primary);
+    }
+
+    [data-type="Post"] .feed-timeline__title {
+        display: block;
+        font-size: 0.98rem;
+        font-weight: 700;
+    }
+
+    [data-type="Post"] .marker {
+        inset-block-start: 0.75rem;
+        inset-inline-start: -0.5rem;
+        width: 0.85rem;
+        height: 0.85rem;
+        border: 2px solid var(--surface);
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .feed-timeline__title {
+        display: block;
+    }
+
+    .feed-timeline__meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+        margin-top: 0.2rem;
+        color: var(--text-secondary);
+        font-size: 0.78rem;
+    }
+
+    .feed-timeline__tag {
+        padding: 0 0.4rem;
+        border: 1px solid var(--accent);
+        border-radius: 999px;
+        color: var(--accent);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+</style>

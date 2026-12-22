@@ -5,9 +5,11 @@ import { getJournalSourceCredit, getJournalThumbnail, getSpotifyEpisodeId, getYo
 interface Props {
     source: CollectionEntry<"journal">["data"]["sources"][number];
     anchor?: string;
+    headingLevel?: 3 | 4;
 }
 
-const { source, anchor } = Astro.props;
+const { source, anchor, headingLevel = 3 } = Astro.props;
+const Heading = `h${headingLevel}` as "h3" | "h4";
 const { title, type, url, note } = source;
 const videoId = type === "youtube" ? getYouTubeVideoId(url) : null;
 const episodeId = type === "podcast" ? getSpotifyEpisodeId(url) : null;
@@ -42,7 +44,7 @@ const actions = {
         )}
         <div>
             <span class="profile__eyebrow">{journalSourceLabels[type]}</span>
-            <h3><a href={url}>{title}</a></h3>
+            <Heading class="source__title"><a href={url}>{title}</a></Heading>
             <span class="source__meta">
                 {getJournalSourceCredit(source)} <span aria-hidden="true">&middot;</span> {actions[type]}
             </span>
@@ -105,6 +107,10 @@ const actions = {
         gap: 1rem;
         align-items: center;
         padding: 1rem;
+    }
+
+    .source__title {
+        font-size: 1.17rem;
     }
 
     .source__meta {
