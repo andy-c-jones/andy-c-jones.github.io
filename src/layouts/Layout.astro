@@ -5,9 +5,10 @@ import "../styles/global.css";
 
 interface Props {
     pageTitle: string;
+    embeddable?: boolean;
 }
 
-const { pageTitle } = Astro.props as Props;
+const { pageTitle, embeddable } = Astro.props;
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -34,6 +35,11 @@ const { pageTitle } = Astro.props as Props;
                 : "light";
             document.documentElement.dataset.theme = storedTheme ?? preferredTheme;
         </script>
+        {embeddable && <script is:inline>
+            if (window.parent !== window && new URLSearchParams(location.search).get("embed") === "1") {
+                document.documentElement.dataset.funEmbed = "";
+            }
+        </script>}
     </head>
     <body>
         <div class="site-shell">
@@ -45,3 +51,18 @@ const { pageTitle } = Astro.props as Props;
         </div>
     </body>
 </html>
+
+<style is:global>
+    html[data-fun-embed] .site-shell {
+        padding: 0.75rem;
+    }
+
+    html[data-fun-embed] .site-main {
+        margin-top: 0;
+    }
+
+    html[data-fun-embed] .site-shell > :not(.site-main),
+    html[data-fun-embed] [data-standalone] {
+        display: none;
+    }
+</style>

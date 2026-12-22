@@ -3,14 +3,28 @@ interface Props {
     url: string;
     title: string;
     body: string;
+    thumbnail?: string;
 }
 
-const { url, title, body } = Astro.props;
+const { url, title, body, thumbnail } = Astro.props;
 ---
 
 <li class="post-list__item">
-    <a class="post-list__link" href={url}>
-        <h2>{title}</h2>
-        <span>{body}</span>
+    <a class:list={["post-list__link", { "with-thumbnail": thumbnail }]} href={url}>
+        {thumbnail ? (
+            <><img src={thumbnail} alt="" width="80" height="60" loading="lazy" /><div><h2>{title}</h2><span>{body}</span></div></>
+        ) : <><h2>{title}</h2><span>{body}</span></>}
     </a>
 </li>
+
+<style>
+    .with-thumbnail {
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .with-thumbnail img {
+        border-radius: 0.35rem;
+    }
+</style>

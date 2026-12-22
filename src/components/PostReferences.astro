@@ -1,20 +1,28 @@
 ---
-import { renderJournalReferences } from "../utils/journalReferences";
+import { renderPostReferences } from "../utils/postReferences";
 
 interface Props {
     post: string;
 }
 
-const parts = await renderJournalReferences(await Astro.slots.render("default"), Astro.props.post);
+const parts = await renderPostReferences(await Astro.slots.render("default"), Astro.props.post);
 ---
 
 {parts.map((part) => "html" in part ? (
     <Fragment set:html={part.html} />
+) : "app" in part ? (
+    <fun-app-embed class="fun-embed">
+        <div class="fun-embed__header">
+            <strong>{part.app.title}</strong>
+            <a href={part.app.href}>Open full page</a>
+        </div>
+        <iframe src={`${part.app.href}?embed=1`} title={part.app.title} loading="lazy"></iframe>
+    </fun-app-embed>
 ) : (
     <a class="journal-reference" href={part.card.href}>
         {part.card.thumbnail ? (
             <img class="journal-reference__thumb" src={part.card.thumbnail} alt="" width="96" height="72" loading="lazy" decoding="async" />
-        ) : (
+        ) : part.card.date && (
             <span class="journal-reference__thumb journal-reference__date" aria-hidden="true">
                 <span>{part.card.date.slice(0, 4)}</span>
                 <strong>{part.card.date.slice(5)}</strong>
@@ -30,7 +38,67 @@ const parts = await renderJournalReferences(await Astro.slots.render("default"),
     </a>
 ))}
 
+<script>
+    class FunAppEmbed extends HTMLElement {
+        private observer?: ResizeObserver;
+        private frame?: HTMLIFrameElement;
+
+        private resizeToApp = () => {
+            this.observer?.disconnect();
+            const frame = this.frame;
+            const doc = frame?.contentDocument;
+            const content = doc?.querySelector(".site-shell");
+            if (!frame || !content || !doc?.documentElement.hasAttribute("data-fun-embed")) return;
+
+            const resize = () => {
+                frame.style.height = `${Math.ceil(content.getBoundingClientRect().height)}px`;
+            };
+            this.observer = new ResizeObserver(resize);
+            this.observer.observe(content);
+            resize();
+        };
+
+        connectedCallback() {
+            this.frame = this.querySelector("iframe") ?? undefined;
+            this.frame?.addEventListener("load", this.resizeToApp);
+            this.resizeToApp();
+        }
+
+        disconnectedCallback() {
+            this.frame?.removeEventListener("load", this.resizeToApp);
+            this.observer?.disconnect();
+        }
+    }
+
+    customElements.define("fun-app-embed", FunAppEmbed);
+</script>
+
 <style>
+    .fun-embed {
+        display: block;
+        margin-block: 1rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+    }
+
+    .fun-embed__header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.35rem 1rem;
+        padding: 0.65rem 0.85rem;
+        background: var(--surface);
+        border-block-end: 1px solid var(--border);
+    }
+
+    .fun-embed iframe {
+        display: block;
+        width: 100%;
+        height: 32rem;
+        border: 0;
+    }
+
     .journal-reference {
         display: flex;
         align-items: center;

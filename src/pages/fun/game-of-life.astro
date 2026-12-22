@@ -2,7 +2,7 @@
 import Layout from "../../layouts/Layout.astro";
 const pageTitle = "Game of Life";
 ---
-<Layout pageTitle={pageTitle}>
+<Layout pageTitle={pageTitle} embeddable>
     <section>
         <p class="profile__eyebrow">Playground</p>
         <h1>Conway's Game of Life</h1>
@@ -28,7 +28,7 @@ const pageTitle = "Game of Life";
             <span id="gol-gen">Generation: 0</span>
             <span id="gol-pop">Population: 0</span>
         </div>
-        <a class="gol-btn gol-btn--back" href="/fun/">
+        <a class="gol-btn gol-btn--back" href="/fun/" data-standalone>
             <svg class="gol-btn--back__icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
             Back to Fun
         </a>
@@ -90,6 +90,8 @@ const pageTitle = "Game of Life";
             transform: rotate(-90deg);
         }
         #gol-canvas {
+            max-width: 100%;
+            height: auto;
             border: 1px solid var(--border);
             border-radius: var(--radius);
             background: var(--surface);
@@ -173,8 +175,8 @@ const pageTitle = "Game of Life";
 
             function getCell(e) {
                 const rect = canvas.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
+                const x = (e.clientX - rect.left - canvas.clientLeft) * canvas.width / canvas.clientWidth;
+                const y = (e.clientY - rect.top - canvas.clientTop) * canvas.height / canvas.clientHeight;
                 const c = Math.floor(x / (CELL_SIZE + GAP));
                 const r = Math.floor(y / (CELL_SIZE + GAP));
                 if (r >= 0 && r < ROWS && c >= 0 && c < COLS) return [r, c];
