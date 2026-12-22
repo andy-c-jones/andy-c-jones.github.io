@@ -1,0 +1,61 @@
+---
+import { getCollection } from "astro:content";
+import { micromark } from "micromark";
+import JournalSource from "../../components/JournalSource.astro";
+import Layout from "../../layouts/Layout.astro";
+import { formatJournalDate } from "../../utils/journal";
+
+export async function getStaticPaths() {
+    return (await getCollection("journal")).map((entry) => ({
+        params: { date: entry.id },
+        props: { entry },
+    }));
+}
+
+const { entry } = Astro.props;
+const { date, sources } = entry.data;
+const reflection = micromark(entry.body ?? "", { allowDangerousHtml: false, allowDangerousProtocol: false });
+const day = formatJournalDate(date);
+---
+
+<Layout pageTitle={`${day} | Journal`}>
+    <article class="prose journal-day">
+        <a href="/journal/">&larr; Journal</a>
+        <h1><time datetime={date}>{day}</time></h1>
+        <div class="reflection" set:html={reflection} />
+        {sources.length > 0 && (
+            <section aria-labelledby="journal-sources">
+                <h2 id="journal-sources">Reading, watching and listening</h2>
+                <ol class="sources" role="list">
+                    {sources.map((source) => <JournalSource source={source} />)}
+                </ol>
+            </section>
+        )}
+    </article>
+</Layout>
+
+<style>
+    h1 {
+        margin-top: 0.7rem;
+    }
+
+    .journal-day {
+        overflow-wrap: anywhere;
+    }
+
+    .reflection :global(img) {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .reflection :global(pre) {
+        overflow-x: auto;
+    }
+
+    ol.sources {
+        display: grid;
+        gap: 1rem;
+        list-style: none;
+        padding: 0;
+    }
+</style>

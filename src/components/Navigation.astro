@@ -11,6 +11,7 @@ import ThemeIcon from "./ThemeIcon.astro";
     </a>
     <div class="nav__links">
         <a href="/posts/">Posts</a>
+        <a href="/journal/" aria-current={Astro.url.pathname.startsWith("/journal/") ? "true" : undefined}>Journal</a>
         <a href="/fun/">Fun</a>
         <a href="https://github.com/andy-c-jones" target="_blank" rel="noreferrer">GitHub</a>
         <ThemeIcon />

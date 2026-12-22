@@ -12,3 +12,13 @@ My personal site and blog which can be found at [darkpeak.dev](https://darkpeak.
 | `npm run build`   | Build your production site to `./dist/`      |
 | `npm run preview` | Preview your build locally, before deploying |
 
+## Publishing the journal
+
+Export a day from the journal app into your local website checkout as UTF-8 Markdown at `src/content/journal/YYYY-MM-DD.md`. Use the same quoted calendar date in the YAML frontmatter as in the filename. The Markdown body is the reflection; raw HTML is not rendered.
+
+The frontmatter must include a `sources` list in the order you want it displayed, or `sources: []` for a reflection without sources. Each source needs a `type` (`youtube`, `podcast`, `book`, or `article`), a nonblank `title`, and an absolute HTTPS `url`. An optional `thumbnailUrl` must also use absolute HTTPS. No embed code or other source fields are accepted.
+
+Use the direct video or episode page to enable an embed: standard YouTube video, Shorts, live and share URLs are supported, as are Spotify episode URLs on `open.spotify.com`. Other podcast links and unrecognized YouTube URLs render as linked cards. For books, supply the purchase URL and, if available, a cover image you can use. Thumbnails load in readers' browsers; the build does not download them.
+
+Review the export locally with `npm run dev` at `/journal/`, then commit the entry and publish through the site's existing Git workflow. Exporting does not publish; anything committed to this public repository is public.
+

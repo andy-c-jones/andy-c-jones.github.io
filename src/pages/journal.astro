@@ -1,0 +1,42 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "../layouts/Layout.astro";
+import { formatJournalDate } from "../utils/journal";
+
+const entries = (await getCollection("journal")).sort((a, b) => b.id.localeCompare(a.id));
+---
+
+<Layout pageTitle="Journal">
+    <section>
+        <p class="profile__eyebrow">Writing</p>
+        <h1>Journal</h1>
+        <p class="profile__summary">What I've been reading, watching and listening to, and what it made me think about.</p>
+        {entries.length === 0 ? (
+            <p>No journal entries yet. New reflections and reading, watching and listening lists will appear here.</p>
+        ) : (
+            <ul role="list" class="post-list">
+                {entries.map(({ id, data: { sources } }) => (
+                    <li class="post-list__item">
+                        <a class="post-list__link" href={`/journal/${id}/`}>
+                            <h2><time datetime={id}>{formatJournalDate(id)}</time></h2>
+                            <span class="source-count">{sources.length === 1 ? "1 source" : `${sources.length} sources`}</span>
+                        </a>
+                    </li>
+                ))}
+            </ul>
+        )}
+    </section>
+</Layout>
+
+<style>
+    h2 time {
+        color: inherit;
+        font-size: inherit;
+        white-space: normal;
+    }
+
+    .source-count {
+        color: var(--text-secondary);
+        font-size: 0.86rem;
+    }
+</style>

@@ -114,6 +114,11 @@ a:hover {
     color: var(--text-primary);
 }
 
+.nav__links a[aria-current] {
+    color: var(--text-primary);
+    text-decoration: underline;
+}
+
 h1,
 h2,
 h3 {
@@ -549,6 +554,14 @@ small {
 @media (max-width: 42rem) {
     .site-shell {
         padding-inline: 1rem;
+    }
+
+    .nav {
+        flex-wrap: wrap;
+    }
+
+    .nav__links {
+        flex-wrap: wrap;
     }
 
     .post-list__link {
