@@ -43,7 +43,7 @@ const sourcesId = `journal-sources-${date}`;
         <section aria-labelledby={sourcesId}>
             <SourcesHeading id={sourcesId}>Reading, watching and listening</SourcesHeading>
             <ol class="sources" role="list">
-                {sourceCards.map(({ source, anchor }) => <JournalSource source={source} anchor={anchor} headingLevel={inFeed ? 4 : 3} />)}
+                {sourceCards.map(({ source, anchor }) => <JournalSource source={source} anchor={anchor} headingLevel={inFeed ? 4 : 3} deferPlayers={inFeed} />)}
             </ol>
         </section>
     )}

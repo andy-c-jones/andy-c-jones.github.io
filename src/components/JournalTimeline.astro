@@ -21,7 +21,7 @@ for (const entry of entries) {
 const monthFormat = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" });
 const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
 const openMonth = (currentDate ?? entries[0]?.id)?.slice(0, 7);
-const typeLabels = { youtube: "Video", podcast: "Podcast", book: "Book", article: "Article" };
+const typeLabels = { youtube: "Video", podcast: "Podcast", music: "Music", book: "Book", article: "Article" };
 const entryCount = (amount: number) => `${amount} ${amount === 1 ? "entry" : "entries"}`;
 ---
 
@@ -262,6 +262,7 @@ const entryCount = (amount: number) => `${amount} ${amount === 1 ? "entry" : "en
 
     .day__types [data-type="youtube"] { --media-tone: #e37567; }
     .day__types [data-type="podcast"] { --media-tone: #a886e5; }
+    .day__types [data-type="music"] { --media-tone: #d9a441; }
     .day__types [data-type="book"] { --media-tone: #66a891; }
 
     .day__link[aria-current] {

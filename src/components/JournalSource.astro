@@ -1,22 +1,31 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { getJournalSourceCredit, getJournalThumbnail, getSpotifyEpisodeId, getYouTubeVideoId, journalSourceLabels } from "../utils/journal";
+import { getJournalSourceCredit, getJournalThumbnail, getSpotifyEpisodeId, getSpotifyMusic, getYouTubeVideoId, journalSourceLabels } from "../utils/journal";
 
 interface Props {
     source: CollectionEntry<"journal">["data"]["sources"][number];
     anchor?: string;
     headingLevel?: 3 | 4;
+    /** Render Spotify players as click-to-load buttons (used in the homepage feed). */
+    deferPlayers?: boolean;
 }
 
-const { source, anchor, headingLevel = 3 } = Astro.props;
+const { source, anchor, headingLevel = 3, deferPlayers = false } = Astro.props;
 const Heading = `h${headingLevel}` as "h3" | "h4";
 const { title, type, url, note } = source;
 const videoId = type === "youtube" ? getYouTubeVideoId(url) : null;
 const episodeId = type === "podcast" ? getSpotifyEpisodeId(url) : null;
+const music = type === "music" ? getSpotifyMusic(url) : null;
+const spotify = episodeId
+    ? { src: `https://open.spotify.com/embed/episode/${episodeId}`, height: 152 }
+    : music
+        ? { src: `https://open.spotify.com/embed/${music.kind}/${music.id}`, height: music.kind === "track" ? 152 : 352 }
+        : null;
 const thumbnail = getJournalThumbnail(source);
 const actions = {
     youtube: "Watch on YouTube",
     podcast: episodeId ? "Listen on Spotify" : "Open podcast",
+    music: music ? "Listen on Spotify" : "Listen",
     book: "Find this book",
     article: "Read article",
 };
@@ -56,10 +65,16 @@ const actions = {
             <p>{note}</p>
         </div>
     )}
-    {episodeId && (
-        <iframe src={`https://open.spotify.com/embed/episode/${episodeId}`} title={`Listen to ${title} on Spotify`}
-            class="podcast" loading="lazy" height="152" allow="encrypted-media; fullscreen; picture-in-picture"></iframe>
-    )}
+    {spotify && (deferPlayers ? (
+        <spotify-player class="spotify-player">
+            <button type="button" class="spotify-player__load" data-src={spotify.src} data-height={spotify.height} data-title={`Listen to ${title} on Spotify`}>
+                <span aria-hidden="true">&#9654;</span> Load Spotify player
+            </button>
+        </spotify-player>
+    ) : (
+        <iframe src={spotify.src} title={`Listen to ${title} on Spotify`}
+            class="podcast" loading="lazy" height={spotify.height} allow="encrypted-media; fullscreen; picture-in-picture"></iframe>
+    ))}
 </li>
 
 <script>
@@ -86,6 +101,26 @@ const actions = {
     }
 
     customElements.define("journal-video", JournalVideo);
+
+    class SpotifyPlayer extends HTMLElement {
+        connectedCallback() {
+            const button = this.querySelector<HTMLButtonElement>("button[data-src]");
+            button?.addEventListener("click", () => {
+                const src = button.dataset.src ?? "";
+                if (!/^https:\/\/open\.spotify\.com\/embed\/(?:episode|track|album|playlist)\/[A-Za-z0-9]{22}$/.test(src)) return;
+                const player = document.createElement("iframe");
+                player.src = src;
+                player.title = button.dataset.title ?? "Spotify player";
+                player.height = button.dataset.height ?? "152";
+                player.className = "podcast";
+                player.allow = "encrypted-media; fullscreen; picture-in-picture";
+                button.replaceWith(player);
+                player.focus();
+            }, { once: true });
+        }
+    }
+
+    customElements.define("spotify-player", SpotifyPlayer);
 </script>
 
 <style>
@@ -194,12 +229,42 @@ const actions = {
     }
 
     .video :global(iframe),
-    .podcast {
+    .podcast,
+    .spotify-player :global(iframe) {
         border: 0;
     }
 
-    .podcast {
+    .podcast,
+    .spotify-player,
+    .spotify-player :global(iframe) {
         display: block;
         width: 100%;
+    }
+
+    .spotify-player__load {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        width: 100%;
+        min-height: 3.5rem;
+        border: 0;
+        border-block-start: 1px solid var(--border);
+        background: var(--surface-muted);
+        color: var(--text-primary);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .spotify-player__load:hover,
+    .spotify-player__load:focus-visible {
+        color: var(--accent);
+    }
+
+    .spotify-player__load:focus-visible,
+    .spotify-player :global(iframe:focus-visible) {
+        outline: 2px solid var(--accent);
+        outline-offset: -3px;
     }
 </style>

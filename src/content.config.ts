@@ -46,7 +46,7 @@ const journalSchema = z.strictObject({
   date: journalDate,
   title: z.string().trim().optional().transform((title) => title || undefined),
   sources: z.array(z.strictObject({
-    type: z.enum(["youtube", "podcast", "book", "article"]),
+    type: z.enum(["youtube", "podcast", "music", "book", "article"]),
     title: z.string().trim().min(1),
     url: httpsUrl,
     thumbnailUrl: httpsUrl.optional(),
