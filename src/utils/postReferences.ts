@@ -1,7 +1,8 @@
-import { hastToHtml, htmlToHast, markdownToHast, type HastNode } from "satteri";
+import { hastToHtml, htmlToHast, type HastNode } from "satteri";
 import { funPages } from "../data/fun-pages";
 import { formatJournalDate, getJournalSourceCredit, getJournalThumbnail, journalSourceLabels, parseHttpsUrl } from "./journal";
 import { getJournalEntries, journalSourceAnchor } from "./journalEntries";
+import { markdownPreview } from "./markdownPreview";
 
 type Card = {
     href: string;
@@ -24,16 +25,6 @@ function widgetLink(node: HastNode) {
 
 function containsWidgetLink(node: HastNode): boolean {
     return !!widgetLink(node) || ("children" in node && node.children.some(containsWidgetLink));
-}
-
-function textContent(node: HastNode): string {
-    if (node.type === "element" && node.tagName === "br") return " ";
-    return node.type === "text" ? node.value : "children" in node ? node.children.map(textContent).join("") : "";
-}
-
-function previewReflection(body: string) {
-    const text = textContent(markdownToHast(body)).replace(/\s+/g, " ").trim();
-    return text.length > 145 ? `${text.slice(0, 144).replace(/\s+\S*$/, "") || text.slice(0, 144)}…` : text;
 }
 
 export async function renderPostReferences(html: string, post: string): Promise<Part[]> {
@@ -102,7 +93,7 @@ export async function renderPostReferences(html: string, post: string): Promise<
                 title: formatJournalDate(id),
                 label: "Journal entry",
                 thumbnail: entry.data.sources.map(getJournalThumbnail).find(Boolean) ?? null,
-                preview: previewReflection(entry.body ?? ""),
+                preview: markdownPreview(entry.body ?? ""),
                 date: id,
             },
         });

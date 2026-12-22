@@ -28,6 +28,8 @@ Run `node scripts/journal-mock.mjs` to generate 400 synthetic days over the last
 
 The generated files go in the ignored `src/content/journal/.mock/` directory, separate from app exports. They are loaded only by the dev server; production builds exclude them. If a mock date matches a real export, the real entry takes precedence. Mock source links use `example.com` and do not load external players.
 
+The homepage also includes mock days in dev. To preview posts and journal days together in its latest 20 items, generate mocks with an end date close to a recent post's publication date. The homepage timeline links to the cards in that same list; on mobile, open **Jump to entry** above the feed.
+
 ### Referencing the journal in a blog post
 
 Put either Markdown link on its own line, with a blank line on each side:

@@ -1,0 +1,62 @@
+---
+interface Props {
+    items: { id: string; title: string; type: string }[];
+}
+
+const { items } = Astro.props;
+---
+
+<nav aria-label="Jump to a feed entry">
+    <ol class="feed-timeline" role="list">
+        {items.map(({ id, title, type }) => (
+            <li>
+                <a href={`#${encodeURIComponent(id)}`}>
+                    <span class="marker" data-type={type} aria-hidden="true"></span>
+                    <span>{title}</span>
+                    <span class="sr-only"> ({type})</span>
+                </a>
+            </li>
+        ))}
+    </ol>
+</nav>
+
+<style>
+    .feed-timeline {
+        margin: 0.7rem 0 0 0.3rem;
+        padding: 0;
+        border-inline-start: 1px solid var(--border);
+        list-style: none;
+    }
+
+    .feed-timeline a {
+        display: block;
+        position: relative;
+        padding: 0.35rem 0.45rem 0.35rem 0.85rem;
+        border-radius: 0.3rem;
+        font-size: 0.9rem;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    .feed-timeline a:hover,
+    .feed-timeline a:focus-visible {
+        background: var(--surface-muted);
+        text-decoration: underline;
+    }
+
+    .marker {
+        position: absolute;
+        inset-block-start: 0.8rem;
+        inset-inline-start: -0.25rem;
+        width: 0.46rem;
+        height: 0.46rem;
+        background: var(--accent);
+        border-radius: 50%;
+    }
+
+    .marker[data-type="Journal"] {
+        border: 1px solid var(--accent);
+        border-radius: 1px;
+        background: var(--surface);
+    }
+</style>
