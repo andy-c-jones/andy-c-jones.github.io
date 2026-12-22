@@ -33,6 +33,7 @@ export function getYouTubeVideoId(value: string) {
 export const journalSourceLabels = {
     youtube: "YouTube",
     podcast: "Podcast",
+    music: "Music",
     book: "Book",
     article: "Article",
 };
@@ -55,4 +56,12 @@ export function getSpotifyEpisodeId(value: string) {
     if (url?.hostname !== "open.spotify.com" || url.port) return null;
 
     return url.pathname.match(/^\/(?:intl-[a-zA-Z-]+\/)?episode\/([A-Za-z0-9]{22})\/?$/)?.[1] ?? null;
+}
+
+export function getSpotifyMusic(value: string) {
+    const url = parseHttpsUrl(value);
+    if (url?.hostname !== "open.spotify.com" || url.port) return null;
+
+    const match = url.pathname.match(/^\/(?:intl-[a-zA-Z-]+\/)?(track|album|playlist)\/([A-Za-z0-9]{22})\/?$/);
+    return match ? { kind: match[1] as "track" | "album" | "playlist", id: match[2] } : null;
 }

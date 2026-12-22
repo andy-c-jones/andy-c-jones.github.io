@@ -1,6 +1,6 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { getJournalSourceCredit, getJournalThumbnail, getSpotifyEpisodeId, getYouTubeVideoId, journalSourceLabels } from "../utils/journal";
+import { getJournalSourceCredit, getJournalThumbnail, getSpotifyEpisodeId, getSpotifyMusic, getYouTubeVideoId, journalSourceLabels } from "../utils/journal";
 
 interface Props {
     source: CollectionEntry<"journal">["data"]["sources"][number];
@@ -13,10 +13,17 @@ const Heading = `h${headingLevel}` as "h3" | "h4";
 const { title, type, url, note } = source;
 const videoId = type === "youtube" ? getYouTubeVideoId(url) : null;
 const episodeId = type === "podcast" ? getSpotifyEpisodeId(url) : null;
+const music = type === "music" ? getSpotifyMusic(url) : null;
+const spotify = episodeId
+    ? { src: `https://open.spotify.com/embed/episode/${episodeId}`, height: 152 }
+    : music
+        ? { src: `https://open.spotify.com/embed/${music.kind}/${music.id}`, height: music.kind === "track" ? 152 : 352 }
+        : null;
 const thumbnail = getJournalThumbnail(source);
 const actions = {
     youtube: "Watch on YouTube",
     podcast: episodeId ? "Listen on Spotify" : "Open podcast",
+    music: music ? "Listen on Spotify" : "Listen",
     book: "Find this book",
     article: "Read article",
 };
@@ -56,9 +63,15 @@ const actions = {
             <p>{note}</p>
         </div>
     )}
-    {episodeId && (
-        <iframe src={`https://open.spotify.com/embed/episode/${episodeId}`} title={`Listen to ${title} on Spotify`}
-            class="podcast" loading="lazy" height="152" allow="encrypted-media; fullscreen; picture-in-picture"></iframe>
+    {spotify && (
+        <spotify-embed class="spotify-embed" style={`--embed-height: ${spotify.height}px`}>
+            <a class="spotify-embed__fallback" href={url} tabindex="-1">
+                {thumbnail && <img src={thumbnail} alt="" loading="lazy" decoding="async" />}
+                <span><span class="spotify-embed__status">Loading the Spotify player&hellip;</span> <span class="spotify-embed__link">Open {title} on Spotify</span></span>
+            </a>
+            <iframe src={spotify.src} title={`Listen to ${title} on Spotify`} loading="lazy" height={spotify.height}
+                allow="clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
+        </spotify-embed>
     )}
 </li>
 
@@ -86,6 +99,59 @@ const actions = {
     }
 
     customElements.define("journal-video", JournalVideo);
+
+    // Spotify players post {"type":"ready"} once they render. Until then the iframe stays hidden behind the
+    // cover-art fallback, so a blocked or failed embed never shows an empty box or a browser error page.
+    const readySpotifyWindows = new WeakSet<Window>();
+    const spotifyEmbeds = new Set<SpotifyEmbed>();
+
+    addEventListener("message", (event) => {
+        if (event.origin !== "https://open.spotify.com" || !event.source) return;
+        let data: unknown = event.data;
+        if (typeof data === "string") {
+            try { data = JSON.parse(data); } catch { return; }
+        }
+        if ((data as { type?: unknown } | null)?.type !== "ready") return;
+        readySpotifyWindows.add(event.source as Window);
+        for (const embed of spotifyEmbeds) embed.checkReady();
+    });
+
+    class SpotifyEmbed extends HTMLElement {
+        #timer = 0;
+
+        connectedCallback() {
+            const frame = this.querySelector("iframe");
+            const fallback = this.querySelector("a");
+            if (!frame || !fallback) return;
+            this.dataset.pending = "";
+            fallback.removeAttribute("tabindex");
+            spotifyEmbeds.add(this);
+            frame.addEventListener("load", () => {
+                clearTimeout(this.#timer);
+                this.#timer = window.setTimeout(() => {
+                    const status = this.querySelector(".spotify-embed__status");
+                    if ("pending" in this.dataset && status) status.textContent = "The Spotify player couldn\u2019t load.";
+                }, 10000);
+            });
+            this.checkReady();
+        }
+
+        disconnectedCallback() {
+            spotifyEmbeds.delete(this);
+            clearTimeout(this.#timer);
+        }
+
+        checkReady() {
+            const frame = this.querySelector("iframe");
+            if (!frame?.contentWindow || !readySpotifyWindows.has(frame.contentWindow)) return;
+            delete this.dataset.pending;
+            this.querySelector("a")?.setAttribute("tabindex", "-1");
+            spotifyEmbeds.delete(this);
+            clearTimeout(this.#timer);
+        }
+    }
+
+    customElements.define("spotify-embed", SpotifyEmbed);
 </script>
 
 <style>
@@ -176,8 +242,7 @@ const actions = {
     }
 
     .video__preview:focus-visible,
-    .video :global(iframe:focus-visible),
-    .podcast:focus-visible {
+    .video :global(iframe:focus-visible) {
         outline: 2px solid var(--accent);
         outline-offset: -3px;
     }
@@ -193,13 +258,56 @@ const actions = {
         font-size: 0.85rem;
     }
 
-    .video :global(iframe),
-    .podcast {
+    .video :global(iframe) {
         border: 0;
     }
 
-    .podcast {
+    .spotify-embed {
+        position: relative;
+        display: block;
+        border-block-start: 1px solid var(--border);
+        background: var(--surface-muted);
+    }
+
+    .spotify-embed iframe {
+        position: relative;
         display: block;
         width: 100%;
+        height: var(--embed-height);
+        border: 0;
+    }
+
+    .spotify-embed__fallback {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.75rem 1rem;
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        text-decoration: none;
+    }
+
+    .spotify-embed__fallback img {
+        flex: none;
+        height: min(100%, 8rem);
+        aspect-ratio: 1;
+        border-radius: 0.35rem;
+        object-fit: cover;
+    }
+
+    .spotify-embed__link {
+        color: var(--accent);
+        text-decoration: underline;
+    }
+
+    .spotify-embed[data-pending] iframe {
+        visibility: hidden;
+    }
+
+    .spotify-embed iframe:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -3px;
     }
 </style>
