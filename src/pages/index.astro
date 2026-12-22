@@ -2,8 +2,6 @@
 import { getCollection } from "astro:content";
 import FeedTimeline from "../components/FeedTimeline.astro";
 import Layout from "../layouts/Layout.astro";
-import RecentJournalEntries from "../components/RecentJournalEntries.astro";
-import RecentPosts from "../components/RecentPosts.astro";
 import { getEntrySlug } from "../utils/content";
 import { formatJournalDate, getJournalThumbnail } from "../utils/journal";
 import { getJournalEntries } from "../utils/journalEntries";
@@ -11,10 +9,6 @@ import { markdownPreview } from "../utils/markdownPreview";
 
 const [posts, journalEntries] = await Promise.all([getCollection("posts"), getJournalEntries()]);
 const postDateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
-const recentPosts = posts
-    .toSorted((a, b) => Date.parse(b.data.date) - Date.parse(a.data.date))
-    .slice(0, 6)
-    .map((post) => ({ slug: getEntrySlug(post), title: post.data.title, date: post.data.date }));
 const feed = [
     ...posts.map((post) => {
         const slug = getEntrySlug(post);
@@ -107,16 +101,12 @@ const feed = [
                 <a href="/journal/">All journal entries</a>
             </nav>
         </section>
-        <div class="feed-sidebar">
-            <RecentPosts posts={recentPosts} />
-            <RecentJournalEntries />
-            {feed.length > 0 && (
-                <aside class="feed-timeline-desktop" aria-labelledby="feed-timeline-heading">
-                    <h2 id="feed-timeline-heading">Timeline</h2>
-                    <FeedTimeline items={feed} />
-                </aside>
-            )}
-        </div>
+        {feed.length > 0 && (
+            <aside class="feed-timeline-desktop" aria-labelledby="feed-timeline-heading">
+                <h2 id="feed-timeline-heading">Timeline</h2>
+                <FeedTimeline items={feed} />
+            </aside>
+        )}
     </div>
 </Layout>
 
@@ -131,18 +121,6 @@ const feed = [
 
     .feed-content {
         min-width: 0;
-    }
-
-    .feed-sidebar {
-        display: grid;
-        gap: 1.5rem;
-        margin-top: 2rem;
-        min-width: 0;
-    }
-
-    .feed-sidebar :global(.homepage-posts) {
-        display: block;
-        position: static;
     }
 
     .feed-timeline-desktop {
@@ -176,10 +154,6 @@ const feed = [
             grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
             align-items: start;
             gap: 2rem;
-        }
-
-        .feed-sidebar {
-            margin-top: 0;
         }
 
         .feed-timeline-mobile {
