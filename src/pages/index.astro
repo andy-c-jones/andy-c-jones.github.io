@@ -144,6 +144,8 @@ const feed = [
     }
 
     .feed-card {
+        /* Let wide code blocks scroll inside the card instead of widening the page. */
+        min-width: 0;
         padding: clamp(1rem, 3vw, 1.75rem);
         border: 1px solid var(--border);
         border-radius: var(--radius);

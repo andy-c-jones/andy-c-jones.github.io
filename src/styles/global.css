@@ -435,6 +435,11 @@ html[data-theme="dark"] .skills__icon-copilot {
     max-width: 70ch;
 }
 
+/* Let wide code blocks and images scroll or shrink inside the column instead of widening the page. */
+.post-article {
+    min-width: 0;
+}
+
 .post-meta {
     margin-top: 0.6rem;
     display: flex;
