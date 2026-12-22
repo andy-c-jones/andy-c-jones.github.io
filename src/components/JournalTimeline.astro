@@ -1,0 +1,297 @@
+---
+import type { JournalEntry } from "../utils/journalEntries";
+
+interface Props {
+    entries: JournalEntry[];
+    currentDate?: string;
+}
+
+const { entries, currentDate } = Astro.props;
+const groups = new Map<string, Map<string, JournalEntry[]>>();
+for (const entry of entries) {
+    const year = entry.id.slice(0, 4);
+    const month = entry.id.slice(0, 7);
+    const months = groups.get(year) ?? new Map<string, JournalEntry[]>();
+    const items = months.get(month) ?? [];
+    items.push(entry);
+    months.set(month, items);
+    groups.set(year, months);
+}
+
+const monthFormat = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
+const openMonth = (currentDate ?? entries[0]?.id)?.slice(0, 7);
+const typeLabels = { youtube: "Video", podcast: "Podcast", book: "Book", article: "Article" };
+const entryCount = (amount: number) => `${amount} ${amount === 1 ? "entry" : "entries"}`;
+---
+
+<journal-timeline class:list={["timeline", { "timeline--compact": currentDate }]}>
+    {!currentDate && (
+        <nav class="timeline__jump" aria-label="Jump to year">
+            <span class="profile__eyebrow">{entryCount(entries.length)}</span>
+            {[...groups.keys()].map((year) => <a href={`#journal-${year}`}>{year}</a>)}
+        </nav>
+    )}
+    <div class="timeline__groups" data-timeline-scroll={currentDate ? "" : undefined}>
+        {[...groups].map(([year, months]) => (
+            <details class="year" id={`journal-${year}`} open={openMonth?.startsWith(year)}>
+                <summary class="year__summary">
+                    <span>{year}</span>
+                    <span class="timeline__count">{entryCount([...months.values()].reduce((total, items) => total + items.length, 0))}</span>
+                </summary>
+                {[...months].map(([month, items]) => (
+                    <details class="month" open={month === openMonth}>
+                        <summary class="month__summary">
+                            <span>{monthFormat.format(new Date(`${month}-01T00:00:00Z`))}</span>
+                            <span class="month__density" aria-hidden="true">
+                                <span style={`--density: ${items.length / 31 * 100}%`}></span>
+                            </span>
+                            <span class="timeline__count">{entryCount(items.length)}</span>
+                        </summary>
+                        <ol class="days" role="list">
+                            {items.map(({ id, data: { sources } }) => (
+                                <li class="day">
+                                    <a class="day__link" href={`/journal/${id}/`} aria-current={id === currentDate ? "page" : undefined}>
+                                        <time datetime={id}>{dayFormat.format(new Date(`${id}T00:00:00Z`))}</time>
+                                        {!currentDate && sources.length > 0 && <span class="day__title">{sources[0].title}</span>}
+                                        {!currentDate && sources.length > 0 && (
+                                            <span class="day__types">
+                                                {[...new Set(sources.map(({ type }) => type))].map((type) => <span data-type={type}>{typeLabels[type]}</span>)}
+                                            </span>
+                                        )}
+                                        <span class="timeline__count">{sources.length === 1 ? "1 source" : `${sources.length} sources`}</span>
+                                    </a>
+                                </li>
+                            ))}
+                        </ol>
+                    </details>
+                ))}
+            </details>
+        ))}
+    </div>
+</journal-timeline>
+
+<script>
+    class JournalTimeline extends HTMLElement {
+        connectedCallback() {
+            this.querySelectorAll<HTMLAnchorElement>(".timeline__jump a").forEach((link) => {
+                link.addEventListener("click", () => {
+                    const year = document.getElementById(link.hash.slice(1));
+                    if (year instanceof HTMLDetailsElement) year.open = true;
+                });
+            });
+
+            const scroll = this.querySelector<HTMLElement>("[data-timeline-scroll]");
+            const current = scroll?.querySelector<HTMLElement>("[aria-current='page']");
+            if (scroll && current && scroll.scrollHeight > scroll.clientHeight) {
+                const offset = current.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+                scroll.scrollTop = offset - scroll.clientHeight / 3;
+            }
+        }
+    }
+
+    customElements.define("journal-timeline", JournalTimeline);
+</script>
+
+<style>
+    .timeline {
+        display: block;
+        margin-top: 1.5rem;
+    }
+
+    .timeline__jump {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 1.25rem;
+    }
+
+    .timeline__jump a,
+    .day__types span {
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 0.15rem 0.65rem;
+        text-decoration: none;
+        color: var(--text-secondary);
+        background: var(--surface);
+        font-size: 0.75rem;
+    }
+
+    .timeline__jump a:hover {
+        border-color: var(--accent);
+        color: var(--text-primary);
+    }
+
+    .timeline__groups {
+        border-inline-start: 1px solid var(--border);
+        margin-inline-start: 0.38rem;
+        padding-inline-start: 1.15rem;
+    }
+
+    .year {
+        position: relative;
+        padding-block-end: 0.8rem;
+    }
+
+    .year::before {
+        position: absolute;
+        inset-inline-start: -1.53rem;
+        top: 0.9rem;
+        width: 0.7rem;
+        height: 0.7rem;
+        border: 2px solid var(--background);
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+        content: "";
+    }
+
+    summary {
+        cursor: pointer;
+    }
+
+    summary:hover {
+        color: var(--accent);
+    }
+
+    .year__summary {
+        font-size: clamp(1.25rem, 3vw, 1.65rem);
+        font-weight: 700;
+        margin-bottom: 0.35rem;
+    }
+
+    .timeline__count {
+        color: var(--text-secondary);
+        font-size: 0.78rem;
+        white-space: nowrap;
+        font-weight: 400;
+    }
+
+    .year__summary .timeline__count {
+        margin-inline-start: 0.45rem;
+    }
+
+    .month {
+        margin-bottom: 0.35rem;
+        border: 1px solid var(--border);
+        border-radius: 0.55rem;
+        background: var(--surface);
+    }
+
+    .month__summary {
+        padding: 0.45rem 0.65rem;
+        font-weight: 600;
+    }
+
+    .month__density {
+        display: inline-block;
+        vertical-align: middle;
+        width: 3rem;
+        height: 0.3rem;
+        background: var(--border);
+        border-radius: 999px;
+        margin-inline: 0.35rem;
+    }
+
+    .month__density span {
+        display: block;
+        height: 100%;
+        width: var(--density);
+        background: var(--accent);
+        border-radius: inherit;
+    }
+
+    .days {
+        list-style: none;
+        margin: 0;
+        padding: 0.12rem 0.65rem 0.5rem;
+    }
+
+    .day__link {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.25rem 0.6rem;
+        padding: 0.45rem 0.5rem;
+        border-block-start: 1px solid var(--border);
+        text-decoration: none;
+    }
+
+    .day__link:hover {
+        background: var(--surface-muted);
+    }
+
+    .day time {
+        min-width: 3.8rem;
+        font-weight: 600;
+    }
+
+    .day__title {
+        flex: 1 1 12rem;
+        overflow-wrap: anywhere;
+    }
+
+    .day__types {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 0.2rem;
+    }
+
+    .day__types span::before {
+        display: inline-block;
+        width: 0.42rem;
+        height: 0.42rem;
+        margin-inline-end: 0.28rem;
+        border-radius: 50%;
+        background: var(--media-tone, var(--accent));
+        content: "";
+    }
+
+    .day__types [data-type="youtube"] { --media-tone: #e37567; }
+    .day__types [data-type="podcast"] { --media-tone: #a886e5; }
+    .day__types [data-type="book"] { --media-tone: #66a891; }
+
+    .day__link[aria-current] {
+        border-radius: 0.25rem;
+        border-inline-start: 3px solid var(--accent);
+        background: var(--surface-muted);
+        color: var(--accent);
+    }
+
+    .timeline--compact {
+        margin-top: 0.65rem;
+    }
+
+    .timeline--compact .year__summary {
+        font-size: 1.15rem;
+    }
+
+    .timeline--compact .year::before {
+        top: 0.63rem;
+    }
+
+    .timeline--compact .day__link {
+        justify-content: space-between;
+    }
+
+    @media (max-width: 30rem) {
+        .day__title {
+            flex-basis: calc(100% - 4.4rem);
+        }
+    }
+
+    @media (min-width: 64rem) {
+        .timeline--compact .timeline__groups {
+            max-height: min(72vh, 44rem);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            padding: 0.2rem 0.35rem 0.2rem 1.15rem;
+        }
+
+        .timeline--compact .year::before {
+            inset-inline-start: -1.15rem;
+            box-shadow: none;
+        }
+    }
+</style>

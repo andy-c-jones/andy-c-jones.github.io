@@ -1,37 +1,45 @@
 ---
-import { getCollection } from "astro:content";
 import { micromark } from "micromark";
 import JournalSource from "../../components/JournalSource.astro";
+import JournalTimeline from "../../components/JournalTimeline.astro";
 import Layout from "../../layouts/Layout.astro";
 import { formatJournalDate } from "../../utils/journal";
+import { getJournalEntries } from "../../utils/journalEntries";
 
 export async function getStaticPaths() {
-    return (await getCollection("journal")).map((entry) => ({
+    const entries = await getJournalEntries();
+    return entries.map((entry) => ({
         params: { date: entry.id },
-        props: { entry },
+        props: { entry, entries },
     }));
 }
 
-const { entry } = Astro.props;
+const { entry, entries } = Astro.props;
 const { date, sources } = entry.data;
 const reflection = micromark(entry.body ?? "", { allowDangerousHtml: false, allowDangerousProtocol: false });
 const day = formatJournalDate(date);
 ---
 
 <Layout pageTitle={`${day} | Journal`}>
-    <article class="prose journal-day">
-        <a href="/journal/">&larr; Journal</a>
-        <h1><time datetime={date}>{day}</time></h1>
-        <div class="reflection" set:html={reflection} />
-        {sources.length > 0 && (
-            <section aria-labelledby="journal-sources">
-                <h2 id="journal-sources">Reading, watching and listening</h2>
-                <ol class="sources" role="list">
-                    {sources.map((source) => <JournalSource source={source} />)}
-                </ol>
-            </section>
-        )}
-    </article>
+    <div class="journal-layout">
+        <article class="prose journal-day">
+            <a href="/journal/">&larr; Journal</a>
+            <h1><time datetime={date}>{day}</time></h1>
+            <div class="reflection" set:html={reflection} />
+            {sources.length > 0 && (
+                <section aria-labelledby="journal-sources">
+                    <h2 id="journal-sources">Reading, watching and listening</h2>
+                    <ol class="sources" role="list">
+                        {sources.map((source) => <JournalSource source={source} />)}
+                    </ol>
+                </section>
+            )}
+        </article>
+        <aside class="journal-sidebar" aria-labelledby="entry-timeline-heading">
+            <h2 id="entry-timeline-heading">Journal timeline</h2>
+            <JournalTimeline entries={entries} currentDate={date} />
+        </aside>
+    </div>
 </Layout>
 
 <style>
@@ -41,6 +49,33 @@ const day = formatJournalDate(date);
 
     .journal-day {
         overflow-wrap: anywhere;
+        min-width: 0;
+    }
+
+    .journal-sidebar {
+        min-width: 0;
+    }
+
+    .journal-sidebar h2 {
+        margin: 0;
+    }
+
+    .journal-layout {
+        display: grid;
+        gap: 2rem;
+    }
+
+    @media (min-width: 64rem) {
+        .journal-layout {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+            align-items: start;
+            gap: 3rem;
+        }
+
+        .journal-sidebar {
+            position: sticky;
+            top: 1.25rem;
+        }
     }
 
     .reflection :global(img) {

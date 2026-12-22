@@ -4,6 +4,7 @@ dist/
 # generated types
 .astro/
 .cache/
+/src/content/journal/.mock/
 
 # dependencies
 node_modules/

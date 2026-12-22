@@ -22,3 +22,9 @@ Use the direct video or episode page to enable an embed: standard YouTube video,
 
 Review the export locally with `npm run dev` at `/journal/`, then commit the entry and publish through the site's existing Git workflow. Exporting does not publish; anything committed to this public repository is public.
 
+### Previewing the timeline at scale
+
+Run `node scripts/journal-mock.mjs` to generate 400 synthetic days over the last three years. Pass an end date, such as `node scripts/journal-mock.mjs 2026-12-22`, to reproduce a particular preview. Run `node scripts/journal-mock.mjs --clear` to remove only generated files.
+
+The generated files go in the ignored `src/content/journal/.mock/` directory, separate from app exports. They are loaded only by the dev server; production builds exclude them. If a mock date matches a real export, the real entry takes precedence. Mock source links use `example.com` and do not load external players.
+

@@ -37,10 +37,21 @@ const journalDate = z.iso.date("Expected a real calendar date in YYYY-MM-DD form
 
 const httpsUrl = z.string().refine((value) => parseHttpsUrl(value) !== null, "Expected an absolute HTTPS URL without credentials.");
 
-const journal = defineCollection({
-  loader: glob({
-    base: "./src/content/journal",
-    pattern: "**/*.md",
+const journalSchema = z.strictObject({
+  date: journalDate,
+  sources: z.array(z.strictObject({
+    type: z.enum(["youtube", "podcast", "book", "article"]),
+    title: z.string().trim().min(1),
+    url: httpsUrl,
+    thumbnailUrl: httpsUrl.optional(),
+    note: z.string().trim().optional(),
+  })),
+});
+
+function journalLoader(base: string) {
+  return glob({
+    base,
+    pattern: "*.md",
     deferRender: true,
     generateId: ({ entry, data }) => {
       if (typeof data.date !== "string" || entry !== `${data.date}.md`) {
@@ -48,17 +59,24 @@ const journal = defineCollection({
       }
       return data.date;
     },
-  }),
-  schema: z.strictObject({
-    date: journalDate,
-    sources: z.array(z.strictObject({
-      type: z.enum(["youtube", "podcast", "book", "article"]),
-      title: z.string().trim().min(1),
-      url: httpsUrl,
-      thumbnailUrl: httpsUrl.optional(),
-      note: z.string().trim().optional(),
-    })),
-  }),
+  });
+}
+
+const journal = defineCollection({
+  loader: journalLoader("./src/content/journal"),
+  schema: journalSchema,
 });
 
-export const collections = { books, posts, journal };
+const mockLoader = journalLoader("./src/content/journal/.mock");
+const journalMock = defineCollection({
+  loader: {
+    name: "dev-journal-mock",
+    async load(context) {
+      if (import.meta.env.DEV) await mockLoader.load(context);
+      else context.store.clear();
+    },
+  },
+  schema: journalSchema,
+});
+
+export const collections = { books, posts, journal, journalMock };
