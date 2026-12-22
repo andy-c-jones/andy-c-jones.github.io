@@ -1,0 +1,40 @@
+---
+interface Props {
+    /** Show "Subscribe via RSS" next to the icon instead of only in the tooltip. */
+    showLabel?: boolean;
+    class?: string;
+}
+
+const { showLabel = false, class: className } = Astro.props;
+---
+
+<a class:list={["rss-link", { "rss-link--labelled": showLabel }, className]} href="/rss.xml" type="application/rss+xml"
+    title="Subscribe via RSS" aria-label={showLabel ? undefined : "Subscribe via RSS"}>
+    <svg class="rss-link__icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="5" cy="19" r="2.25" />
+        <path d="M2.75 10.25a11 11 0 0 1 11 11h-3a8 8 0 0 0-8-8v-3Zm0-6.5a17.5 17.5 0 0 1 17.5 17.5h-3a14.5 14.5 0 0 0-14.5-14.5v-3Z" />
+    </svg>
+    {showLabel && <span>Subscribe via RSS</span>}
+</a>
+
+<style>
+    .rss-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        text-decoration: none;
+    }
+
+    .rss-link:hover,
+    .rss-link:focus-visible {
+        color: var(--accent);
+    }
+
+    .rss-link__icon {
+        width: 1.1rem;
+        height: 1.1rem;
+        fill: currentColor;
+    }
+</style>

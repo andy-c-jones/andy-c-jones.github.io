@@ -12,6 +12,10 @@ My personal site and blog which can be found at [darkpeak.dev](https://darkpeak.
 | `npm run build`   | Build your production site to `./dist/`      |
 | `npm run preview` | Preview your build locally, before deploying |
 
+## RSS feed
+
+`/rss.xml` (`src/pages/rss.xml.ts`, built with `@astrojs/rss`) is an RSS 2.0 feed of the same stream as the homepage: the latest 20 blog posts and journal days, newest first, sharing `getFeedItems()` in `src/utils/feed.ts`. Each item has full content made reader-safe: posts include their rendered HTML, and journal days include the reflection and each source with its link, creator and note. Journal, Fun and media embeds become plain links or thumbnails, scripts and iframes are removed, and every URL is absolute against `site` in `astro.config.mjs`. Untitled journal days use their date as the item title. Every page links the feed with `<link rel="alternate">`, and readers can subscribe from the homepage heading or the footer RSS icon. Mock journal days and demo posts are excluded from production builds, so they never appear in the feed.
+
 ## Publishing the journal
 
 Export a day from the journal app into your local website checkout as UTF-8 Markdown at `src/content/journal/YYYY-MM-DD.md`. Use the same quoted calendar date in the YAML frontmatter as in the filename. The Markdown body is the reflection; raw HTML is not rendered.
