@@ -1,6 +1,11 @@
+import { createHash } from "node:crypto";
 import { getCollection, type CollectionEntry } from "astro:content";
 
 export type JournalEntry = CollectionEntry<"journal"> | CollectionEntry<"journalMock">;
+
+export function journalSourceAnchor(url: string) {
+    return `source-${createHash("sha256").update(url).digest("hex").slice(0, 20)}`;
+}
 
 export async function getJournalEntries(): Promise<JournalEntry[]> {
     const realEntries = await getCollection("journal");

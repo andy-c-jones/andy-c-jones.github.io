@@ -30,6 +30,22 @@ export function getYouTubeVideoId(value: string) {
     return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
 }
 
+export const journalSourceLabels = {
+    youtube: "YouTube",
+    podcast: "Podcast",
+    book: "Book",
+    article: "Article",
+};
+
+export function getJournalThumbnail(source: {
+    type: keyof typeof journalSourceLabels;
+    url: string;
+    thumbnailUrl?: string;
+}) {
+    const videoId = source.type === "youtube" ? getYouTubeVideoId(source.url) : null;
+    return source.thumbnailUrl ?? (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null);
+}
+
 export function getSpotifyEpisodeId(value: string) {
     const url = parseHttpsUrl(value);
     if (url?.hostname !== "open.spotify.com" || url.port) return null;

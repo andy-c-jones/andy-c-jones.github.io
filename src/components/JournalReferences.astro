@@ -1,0 +1,85 @@
+---
+import { renderJournalReferences } from "../utils/journalReferences";
+
+interface Props {
+    post: string;
+}
+
+const parts = await renderJournalReferences(await Astro.slots.render("default"), Astro.props.post);
+---
+
+{parts.map((part) => "html" in part ? (
+    <Fragment set:html={part.html} />
+) : (
+    <a class="journal-reference" href={part.card.href}>
+        {part.card.thumbnail ? (
+            <img class="journal-reference__thumb" src={part.card.thumbnail} alt="" width="96" height="72" loading="lazy" decoding="async" />
+        ) : (
+            <span class="journal-reference__thumb journal-reference__date" aria-hidden="true">
+                <span>{part.card.date.slice(0, 4)}</span>
+                <strong>{part.card.date.slice(5)}</strong>
+            </span>
+        )}
+        <span class="journal-reference__body">
+            <span class="profile__eyebrow">{part.card.label}</span>
+            <strong>{part.card.title}</strong>
+            {part.card.preview && <span class="journal-reference__preview">{part.card.preview}</span>}
+        </span>
+        <span class="journal-reference__arrow" aria-hidden="true">&rarr;</span>
+    </a>
+))}
+
+<style>
+    .journal-reference {
+        display: flex;
+        align-items: center;
+        gap: clamp(0.55rem, 3vw, 1rem);
+        margin-block: 1rem;
+        padding: 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        color: var(--text-primary);
+        text-decoration: none;
+    }
+
+    .journal-reference:hover {
+        border-color: var(--accent);
+        background: var(--surface-muted);
+    }
+
+    .journal-reference__thumb {
+        flex: none;
+        width: clamp(3rem, 16vw, 6rem);
+        aspect-ratio: 4 / 3;
+        height: auto;
+        border-radius: 0.35rem;
+        background: var(--surface-muted);
+        object-fit: cover;
+    }
+
+    .journal-reference__date {
+        display: grid;
+        place-content: center;
+        text-align: center;
+        color: var(--accent);
+        font-size: 0.72rem;
+        line-height: 1.15;
+    }
+
+    .journal-reference__body {
+        display: grid;
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .journal-reference__preview {
+        font-size: 0.88rem;
+        color: var(--text-secondary);
+    }
+
+    .journal-reference__arrow {
+        color: var(--accent);
+    }
+</style>

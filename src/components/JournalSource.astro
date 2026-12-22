@@ -1,25 +1,26 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { getSpotifyEpisodeId, getYouTubeVideoId } from "../utils/journal";
+import { getJournalThumbnail, getSpotifyEpisodeId, getYouTubeVideoId, journalSourceLabels } from "../utils/journal";
 
 interface Props {
     source: CollectionEntry<"journal">["data"]["sources"][number];
+    anchor?: string;
 }
 
-const { title, type, url, thumbnailUrl, note } = Astro.props.source;
+const { source, anchor } = Astro.props;
+const { title, type, url, note } = source;
 const videoId = type === "youtube" ? getYouTubeVideoId(url) : null;
 const episodeId = type === "podcast" ? getSpotifyEpisodeId(url) : null;
-const thumbnail = thumbnailUrl ?? (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null);
-const labels = {
-    youtube: ["YouTube", "Watch on YouTube"],
-    podcast: ["Podcast", episodeId ? "Listen on Spotify" : "Open podcast"],
-    book: ["Book", "Find this book"],
-    article: ["Article", "Read article"],
+const thumbnail = getJournalThumbnail(source);
+const actions = {
+    youtube: "Watch on YouTube",
+    podcast: episodeId ? "Listen on Spotify" : "Open podcast",
+    book: "Find this book",
+    article: "Read article",
 };
-const [label, action] = labels[type];
 ---
 
-<li class="source">
+<li class="source" id={anchor} tabindex={anchor ? -1 : undefined}>
     {videoId && (
         <journal-video class="video">
             <a href={url} data-video-id={videoId} aria-label={`Play ${title}`} class="video__preview">
@@ -40,9 +41,9 @@ const [label, action] = labels[type];
             </div>
         )}
         <div>
-            <span class="profile__eyebrow">{label}</span>
+            <span class="profile__eyebrow">{journalSourceLabels[type]}</span>
             <h3><a href={url}>{title}</a></h3>
-            <span class="source__action">{action}</span>
+            <span class="source__action">{actions[type]}</span>
         </div>
     </div>
     {note && (
@@ -89,6 +90,12 @@ const [label, action] = labels[type];
         background: var(--surface);
         border: 1px solid var(--border);
         border-radius: var(--radius);
+    }
+
+    .source:target {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+        scroll-margin-top: 1.25rem;
     }
 
     .source__row {

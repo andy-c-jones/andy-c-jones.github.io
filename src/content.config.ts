@@ -17,7 +17,12 @@ const books = defineCollection({
 });
 
 const posts = defineCollection({
-  loader: glob({ base: "./src/content/posts", pattern: "**/*.{md,mdx}" }),
+  loader: glob({
+    base: "./src/content/posts",
+    pattern: import.meta.env.DEV
+      ? "**/*.{md,mdx}"
+      : ["**/*.{md,mdx}", "!journal-reference-demo.md"],
+  }),
   schema: z.object({
     title: z.string(),
     date: z.string(),

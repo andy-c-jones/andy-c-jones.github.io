@@ -28,3 +28,15 @@ Run `node scripts/journal-mock.mjs` to generate 400 synthetic days over the last
 
 The generated files go in the ignored `src/content/journal/.mock/` directory, separate from app exports. They are loaded only by the dev server; production builds exclude them. If a mock date matches a real export, the real entry takes precedence. Mock source links use `example.com` and do not load external players.
 
+### Referencing the journal in a blog post
+
+Put either Markdown link on its own line, with a blank line on each side:
+
+```markdown
+[Journal](journal:2025-02-03)
+
+[Journal item](<journal:2025-02-03#https://example.com/my-source>)
+```
+
+The first creates a card with the date and a reflection preview. The second uses the item's exact exported `url`; it shows the item title and type, and opens the entry at that item. Cards use an available thumbnail or a date tile. Item links stay valid when reordered, but changing a source URL requires updating references to it. When a day repeats the same source URL, the link opens the first occurrence. A missing day or item fails the build with the referring post's name.
+

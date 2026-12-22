@@ -5,6 +5,7 @@ dist/
 .astro/
 .cache/
 /src/content/journal/.mock/
+/src/content/posts/journal-reference-demo.md
 
 # dependencies
 node_modules/
