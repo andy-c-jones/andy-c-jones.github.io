@@ -1,0 +1,95 @@
+---
+import { formatJournalDate } from "../utils/journal";
+import { getJournalEntries } from "../utils/journalEntries";
+import { markdownPreview } from "../utils/markdownPreview";
+
+interface Props {
+    maxItems?: number;
+}
+
+const { maxItems = 6 } = Astro.props;
+const entries = (await getJournalEntries())
+    .toSorted((a, b) => b.id.localeCompare(a.id))
+    .slice(0, maxItems)
+    .map((entry) => ({
+        id: entry.id,
+        title: entry.data.title,
+        preview: markdownPreview(entry.body ?? "") || (entry.data.sources[0]?.title ?? ""),
+    }));
+---
+
+<aside class="homepage-posts recent-journal" aria-labelledby="recent-journal-heading">
+    <div class="homepage-posts__header">
+        <h2 id="recent-journal-heading">Recent journal entries</h2>
+        <a href="/journal/">All entries</a>
+    </div>
+    {entries.length === 0 ? (
+        <p class="recent-journal__empty">No journal entries yet.</p>
+    ) : (
+        <ul class="recent-journal__list" role="list">
+            {entries.map((entry) => (
+                <li>
+                    <a href={`/journal/${entry.id}/`}>
+                        {entry.title && <strong>{entry.title}</strong>}
+                        <time datetime={entry.id}>{formatJournalDate(entry.id)}</time>
+                        {entry.preview && <span>{entry.preview}</span>}
+                    </a>
+                </li>
+            ))}
+        </ul>
+    )}
+</aside>
+
+<style>
+    .recent-journal .homepage-posts__header {
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+    }
+
+    .recent-journal__list {
+        display: grid;
+        gap: 0.2rem;
+        margin: 1rem 0 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .recent-journal__list a {
+        display: grid;
+        gap: 0.2rem;
+        padding: 0.55rem 0;
+        border-bottom: 1px solid var(--border);
+        text-decoration: none;
+    }
+
+    .recent-journal__list strong {
+        color: var(--text-primary);
+        overflow-wrap: anywhere;
+    }
+
+    .recent-journal__list time {
+        color: var(--text-secondary);
+        font-size: 0.83rem;
+    }
+
+    .recent-journal__list span {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        color: var(--text-secondary);
+        font-size: 0.85rem;
+        overflow-wrap: anywhere;
+    }
+
+    .recent-journal__list a:hover :is(strong, span),
+    .recent-journal__list a:focus-visible :is(strong, span) {
+        text-decoration: underline;
+    }
+
+    .recent-journal__empty {
+        margin-top: 1rem;
+        color: var(--text-secondary);
+    }
+</style>

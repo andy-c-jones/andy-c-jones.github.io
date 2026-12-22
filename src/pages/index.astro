@@ -2,13 +2,19 @@
 import { getCollection } from "astro:content";
 import FeedTimeline from "../components/FeedTimeline.astro";
 import Layout from "../layouts/Layout.astro";
+import RecentJournalEntries from "../components/RecentJournalEntries.astro";
+import RecentPosts from "../components/RecentPosts.astro";
 import { getEntrySlug } from "../utils/content";
-import { formatJournalDate } from "../utils/journal";
+import { formatJournalDate, getJournalThumbnail } from "../utils/journal";
 import { getJournalEntries } from "../utils/journalEntries";
 import { markdownPreview } from "../utils/markdownPreview";
 
 const [posts, journalEntries] = await Promise.all([getCollection("posts"), getJournalEntries()]);
 const postDateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+const recentPosts = posts
+    .toSorted((a, b) => Date.parse(b.data.date) - Date.parse(a.data.date))
+    .slice(0, 6)
+    .map((post) => ({ slug: getEntrySlug(post), title: post.data.title, date: post.data.date }));
 const feed = [
     ...posts.map((post) => {
         const slug = getEntrySlug(post);
@@ -19,6 +25,7 @@ const feed = [
             type: "Post",
             title,
             date,
+            image: post.data.image.url || null,
             preview: () => markdownPreview(description?.trim() || post.body || ""),
         };
     }),
@@ -26,11 +33,18 @@ const feed = [
         id: `journal-${entry.id}`,
         href: `/journal/${entry.id}/`,
         type: "Journal",
-        title: formatJournalDate(entry.id),
+        title: entry.data.title,
         date: entry.id,
+        image: entry.data.sources.map(getJournalThumbnail).find(Boolean) ?? null,
         preview: () => markdownPreview(entry.body ?? "") || (entry.data.sources[0]?.title ?? ""),
     })),
-].sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || a.id.localeCompare(b.id)).slice(0, 20);
+]
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || a.id.localeCompare(b.id))
+    .slice(0, 20)
+    .map((item) => ({
+        ...item,
+        dateLabel: item.type === "Journal" ? formatJournalDate(item.date) : postDateFormat.format(new Date(item.date)),
+    }));
 ---
 
 <Layout pageTitle="Dark Peak Development">
@@ -48,21 +62,41 @@ const feed = [
         <section class="feed-content" aria-label="Latest posts and journal entries">
             {feed.length === 0 && <p>No posts or journal entries yet.</p>}
             <ol class="feed" role="list">
-                {feed.map((item) => {
+                {feed.map((item, index) => {
                     const preview = item.preview();
                     return (
                         <li>
                             <article id={item.id} class="feed-card" tabindex="-1">
-                                <div class="feed-card__meta">
-                                    <span class="feed-card__type" data-type={item.type}>{item.type}</span>
-                                    {item.type === "Post" && <time datetime={item.date}>{postDateFormat.format(new Date(item.date))}</time>}
-                                </div>
-                                <h2>
-                                    <a href={item.href}>
-                                        {item.type === "Journal" ? <time datetime={item.date}>{item.title}</time> : item.title}
+                                {item.image && (
+                                    <a class="feed-card__media" href={item.href} tabindex="-1" aria-hidden="true">
+                                        <img
+                                            src={item.image}
+                                            alt=""
+                                            width="480"
+                                            height="270"
+                                            loading={index < 2 ? "eager" : "lazy"}
+                                            decoding="async"
+                                            referrerpolicy="no-referrer"
+                                            onerror="this.parentElement.hidden = true"
+                                        />
                                     </a>
-                                </h2>
-                                {preview && <p>{preview}</p>}
+                                )}
+                                <div class="feed-card__body">
+                                    <div class="feed-card__meta">
+                                        <span class="feed-card__type" data-type={item.type}>{item.type}</span>
+                                        {item.title ? (
+                                            <time datetime={item.date}>{item.dateLabel}</time>
+                                        ) : (
+                                            <a class="feed-card__date-link" href={item.href}><time datetime={item.date}>{item.dateLabel}</time></a>
+                                        )}
+                                    </div>
+                                    {item.title && (
+                                        <h2>
+                                            <a href={item.href}>{item.title}</a>
+                                        </h2>
+                                    )}
+                                    {preview && <p>{preview}</p>}
+                                </div>
                             </article>
                         </li>
                     );
@@ -73,12 +107,16 @@ const feed = [
                 <a href="/journal/">All journal entries</a>
             </nav>
         </section>
-        {feed.length > 0 && (
-            <aside class="feed-timeline-desktop" aria-labelledby="feed-timeline-heading">
-                <h2 id="feed-timeline-heading">Timeline</h2>
-                <FeedTimeline items={feed} />
-            </aside>
-        )}
+        <div class="feed-sidebar">
+            <RecentPosts posts={recentPosts} />
+            <RecentJournalEntries />
+            {feed.length > 0 && (
+                <aside class="feed-timeline-desktop" aria-labelledby="feed-timeline-heading">
+                    <h2 id="feed-timeline-heading">Timeline</h2>
+                    <FeedTimeline items={feed} />
+                </aside>
+            )}
+        </div>
     </div>
 </Layout>
 
@@ -93,6 +131,18 @@ const feed = [
 
     .feed-content {
         min-width: 0;
+    }
+
+    .feed-sidebar {
+        display: grid;
+        gap: 1.5rem;
+        margin-top: 2rem;
+        min-width: 0;
+    }
+
+    .feed-sidebar :global(.homepage-posts) {
+        display: block;
+        position: static;
     }
 
     .feed-timeline-desktop {
@@ -128,6 +178,10 @@ const feed = [
             gap: 2rem;
         }
 
+        .feed-sidebar {
+            margin-top: 0;
+        }
+
         .feed-timeline-mobile {
             display: none;
         }
@@ -160,6 +214,51 @@ const feed = [
         overflow-wrap: anywhere;
     }
 
+    .feed-card__body {
+        min-width: 0;
+    }
+
+    .feed-card__media {
+        display: block;
+        margin-bottom: 0.85rem;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: calc(var(--radius) - 0.25rem);
+        background: var(--surface-muted);
+    }
+
+    .feed-card__media[hidden] {
+        display: none;
+    }
+
+    .feed-card__media img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+    }
+
+    @media (min-width: 40rem) {
+        .feed-card:has(> .feed-card__media:not([hidden])) {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) clamp(9rem, 28%, 13rem);
+            align-items: start;
+            gap: 1.25rem;
+        }
+
+        .feed-card__media {
+            grid-column: 2;
+            grid-row: 1;
+            margin-bottom: 0;
+        }
+
+        .feed-card__body {
+            grid-column: 1;
+            grid-row: 1;
+        }
+    }
+
     .feed-card:target,
     .feed-card:focus-visible {
         outline: 2px solid var(--accent);
@@ -186,6 +285,10 @@ const feed = [
 
     .feed-card__type[data-type="Journal"] {
         color: var(--accent);
+    }
+
+    .feed-card__date-link {
+        color: inherit;
     }
 
     .feed-card h2 {

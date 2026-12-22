@@ -15,7 +15,7 @@ export async function getStaticPaths() {
 }
 
 const { entry, entries } = Astro.props;
-const { date, sources } = entry.data;
+const { date, title, sources } = entry.data;
 const reflection = micromark(entry.body ?? "", { allowDangerousHtml: false, allowDangerousProtocol: false });
 const day = formatJournalDate(date);
 const seenUrls = new Set<string>();
@@ -26,11 +26,16 @@ const sourceCards = sources.map((source) => {
 });
 ---
 
-<Layout pageTitle={`${day} | Journal`}>
+<Layout pageTitle={`${title ?? day} | Journal`}>
     <div class="journal-layout">
         <article class="prose journal-day">
             <a href="/journal/">&larr; Journal</a>
-            <h1><time datetime={date}>{day}</time></h1>
+            {title ? <h1>{title}</h1> : <h1 class="sr-only">Journal entry for {day}</h1>}
+            <p class="post-meta">
+                <span>Journal</span>
+                <span aria-hidden="true">&middot;</span>
+                <time datetime={date}>{day}</time>
+            </p>
             <div class="reflection" set:html={reflection} />
             {sources.length > 0 && (
                 <section aria-labelledby="journal-sources">

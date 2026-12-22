@@ -18,6 +18,8 @@ Export a day from the journal app into your local website checkout as UTF-8 Mark
 
 The frontmatter must include a `sources` list in the order you want it displayed, or `sources: []` for a reflection without sources. Each source needs a `type` (`youtube`, `podcast`, `book`, or `article`), a nonblank `title`, and an absolute HTTPS `url`. An optional `thumbnailUrl` must also use absolute HTTPS. An optional plain-text `creator` credits the channel, podcast, or author on the card; otherwise the source hostname is shown. Add an optional plain-text `note`: a sentence or two about the thought or insight the source sparked. It appears on the card separately from the day's reflection; missing or blank notes are hidden. No embed code or other source fields are accepted.
 
+An optional plain-text day-level `title` names the entry in the homepage feed, journal timelines, entry page, and journal reference cards. The date is always shown as metadata, and URLs stay date-based. When `title` is missing or blank, no heading is shown; timelines link with the date instead.
+
 Use the direct video or episode page to enable an embed: standard YouTube video, Shorts, live and share URLs are supported, as are Spotify episode URLs on `open.spotify.com`. Other podcast links and unrecognized YouTube URLs render as linked cards. For books, supply the purchase URL and, if available, a cover image you can use. Thumbnails load in readers' browsers; the build does not download them.
 
 Review the export locally with `npm run dev` at `/journal/`, then commit the entry and publish through the site's existing Git workflow. Exporting does not publish; anything committed to this public repository is public.
@@ -28,7 +30,7 @@ Run `node scripts/journal-mock.mjs` to generate 400 synthetic days over the last
 
 The generated files go in the ignored `src/content/journal/.mock/` directory, separate from app exports. They are loaded only by the dev server; production builds exclude them. If a mock date matches a real export, the real entry takes precedence. Mock source links use `example.com` and do not load external players.
 
-The homepage also includes mock days in dev. To preview posts and journal days together in its latest 20 items, generate mocks with an end date close to a recent post's publication date. The homepage timeline links to the cards in that same list; on mobile, open **Jump to entry** above the feed.
+The homepage also includes mock days in dev. To preview posts and journal days together in its latest 20 items, generate mocks with an end date close to a recent post's publication date. The homepage timeline links to the cards in that same list; on mobile, open **Jump to entry** above the feed. The homepage sidebar also lists the most recent posts and journal entries (title when set, date, and a short preview); on mobile these appear below the feed. Feed cards show post hero images and the first available journal source thumbnail. The profile lives on the About Me page (`/about/`).
 
 ### Referencing the journal in a blog post
 

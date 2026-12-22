@@ -1,6 +1,6 @@
 ---
 interface Props {
-    items: { id: string; title: string; type: string }[];
+    items: { id: string; title?: string; type: string; date: string; dateLabel: string }[];
 }
 
 const { items } = Astro.props;
@@ -8,11 +8,11 @@ const { items } = Astro.props;
 
 <nav aria-label="Jump to a feed entry">
     <ol class="feed-timeline" role="list">
-        {items.map(({ id, title, type }) => (
+        {items.map(({ id, title, type, date, dateLabel }) => (
             <li>
                 <a href={`#${encodeURIComponent(id)}`}>
                     <span class="marker" data-type={type} aria-hidden="true"></span>
-                    <span>{title}</span>
+                    {title ? <span>{title}</span> : <time class="feed-timeline__date" datetime={date}>{dateLabel}</time>}
                     <span class="sr-only"> ({type})</span>
                 </a>
             </li>
@@ -42,6 +42,11 @@ const { items } = Astro.props;
     .feed-timeline a:focus-visible {
         background: var(--surface-muted);
         text-decoration: underline;
+    }
+
+    .feed-timeline__date {
+        color: var(--text-secondary);
+        font-size: 0.85rem;
     }
 
     .marker {

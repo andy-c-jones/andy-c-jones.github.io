@@ -44,6 +44,7 @@ const httpsUrl = z.string().refine((value) => parseHttpsUrl(value) !== null, "Ex
 
 const journalSchema = z.strictObject({
   date: journalDate,
+  title: z.string().trim().optional().transform((title) => title || undefined),
   sources: z.array(z.strictObject({
     type: z.enum(["youtube", "podcast", "book", "article"]),
     title: z.string().trim().min(1),

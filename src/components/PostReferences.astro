@@ -30,7 +30,8 @@ const parts = await renderPostReferences(await Astro.slots.render("default"), As
         )}
         <span class="journal-reference__body">
             <span class="profile__eyebrow">{part.card.label}</span>
-            <strong>{part.card.title}</strong>
+            {part.card.title && <strong>{part.card.title}</strong>}
+            {part.card.meta && part.card.date && <time class="journal-reference__preview" datetime={part.card.date}>{part.card.meta}</time>}
             {part.card.credit && <span class="journal-reference__preview">{part.card.credit}</span>}
             {part.card.preview && <span class="journal-reference__preview">{part.card.preview}</span>}
         </span>

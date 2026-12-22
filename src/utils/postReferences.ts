@@ -6,12 +6,13 @@ import { markdownPreview } from "./markdownPreview";
 
 type Card = {
     href: string;
-    title: string;
+    title?: string;
     label: string;
     credit?: string;
     thumbnail: string | null;
     preview?: string;
     date?: string;
+    meta?: string;
 };
 
 type Part = { html: string } | { card: Card } | { app: { href: string; title: string } };
@@ -90,11 +91,12 @@ export async function renderPostReferences(html: string, post: string): Promise<
         } : {
             card: {
                 href: `/journal/${id}/`,
-                title: formatJournalDate(id),
+                title: entry.data.title,
                 label: "Journal entry",
                 thumbnail: entry.data.sources.map(getJournalThumbnail).find(Boolean) ?? null,
                 preview: markdownPreview(entry.body ?? ""),
                 date: id,
+                meta: formatJournalDate(id),
             },
         });
     }

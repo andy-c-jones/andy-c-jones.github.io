@@ -49,11 +49,11 @@ const entryCount = (amount: number) => `${amount} ${amount === 1 ? "entry" : "en
                             <span class="timeline__count">{entryCount(items.length)}</span>
                         </summary>
                         <ol class="days" role="list">
-                            {items.map(({ id, data: { sources } }) => (
+                            {items.map(({ id, data: { title, sources } }) => (
                                 <li class="day">
                                     <a class="day__link" href={`/journal/${id}/`} aria-current={id === currentDate ? "page" : undefined}>
                                         <time datetime={id}>{dayFormat.format(new Date(`${id}T00:00:00Z`))}</time>
-                                        {!currentDate && sources.length > 0 && <span class="day__title">{sources[0].title}</span>}
+                                        {title && <span class="day__title">{title}</span>}
                                         {!currentDate && sources.length > 0 && (
                                             <span class="day__types">
                                                 {[...new Set(sources.map(({ type }) => type))].map((type) => <span data-type={type}>{typeLabels[type]}</span>)}
@@ -224,12 +224,24 @@ const entryCount = (amount: number) => `${amount} ${amount === 1 ? "entry" : "en
 
     .day time {
         min-width: 3.8rem;
-        font-weight: 600;
+        color: var(--text-secondary);
+        font-size: 0.85rem;
     }
 
     .day__title {
         flex: 1 1 12rem;
+        color: var(--text-primary);
+        font-weight: 600;
         overflow-wrap: anywhere;
+    }
+
+    .day__link[aria-current] .day__title {
+        color: inherit;
+    }
+
+    .timeline--compact .day__title {
+        flex-basis: 100%;
+        order: -1;
     }
 
     .day__types {
