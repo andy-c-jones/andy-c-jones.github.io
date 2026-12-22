@@ -29,27 +29,45 @@
         return dialog;
     }
 
+    function show(img: HTMLImageElement, trigger: HTMLElement) {
+        const box = lightbox();
+        const full = box.querySelector("img")!;
+        full.src = img.currentSrc || img.src;
+        full.alt = img.alt;
+        opener = trigger;
+        document.documentElement.classList.add("has-lightbox");
+        box.showModal();
+        box.querySelector<HTMLButtonElement>(".image-lightbox__close")?.focus();
+    }
+
+    function zoomButton(img: HTMLImageElement, className: string) {
+        const trigger = document.createElement("button");
+        trigger.type = "button";
+        trigger.className = className;
+        trigger.setAttribute("aria-label", `View full size: ${img.alt || "image"}`);
+        trigger.setAttribute("aria-haspopup", "dialog");
+        trigger.addEventListener("click", () => show(img, trigger));
+        return trigger;
+    }
+
     class PostImages extends HTMLElement {
         connectedCallback() {
             for (const img of this.querySelectorAll("img")) {
-                if (img.closest("a, button, fun-app-embed, .journal-reference")) continue;
-                const trigger = document.createElement("button");
-                trigger.type = "button";
-                trigger.className = "post-image-zoom";
-                trigger.setAttribute("aria-label", `View full size: ${img.alt || "image"}`);
-                trigger.setAttribute("aria-haspopup", "dialog");
+                if (img.closest("button, fun-app-embed, .journal-reference, .post-image-linked")) continue;
+                const link = img.closest("a");
+                if (link) {
+                    // A linked image keeps its link; a separate corner button opens the lightbox.
+                    const wrapper = document.createElement("span");
+                    wrapper.className = "post-image-linked";
+                    link.replaceWith(wrapper);
+                    const zoom = zoomButton(img, "post-image-linked__zoom");
+                    zoom.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>`;
+                    wrapper.append(link, zoom);
+                    continue;
+                }
+                const trigger = zoomButton(img, "post-image-zoom");
                 img.replaceWith(trigger);
                 trigger.append(img);
-                trigger.addEventListener("click", () => {
-                    const box = lightbox();
-                    const full = box.querySelector("img")!;
-                    full.src = img.currentSrc || img.src;
-                    full.alt = img.alt;
-                    opener = trigger;
-                    document.documentElement.classList.add("has-lightbox");
-                    box.showModal();
-                    box.querySelector<HTMLButtonElement>(".image-lightbox__close")?.focus();
-                });
             }
         }
     }
@@ -89,8 +107,40 @@
         border-radius: var(--radius);
     }
 
-    .has-lightbox {
-        overflow: hidden;
+    .post-image-linked {
+        position: relative;
+        display: inline-block;
+        max-width: 100%;
+        vertical-align: top;
+    }
+
+    .post-image-linked > a,
+    .post-image-linked img {
+        display: block;
+    }
+
+    .post-image-linked__zoom {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.5rem;
+        display: grid;
+        place-items: center;
+        width: 2.25rem;
+        height: 2.25rem;
+        padding: 0;
+        border: 1px solid rgb(255 255 255 / 0.4);
+        border-radius: 999px;
+        background: rgb(0 0 0 / 0.65);
+        color: #fff;
+        cursor: zoom-in;
+    }
+
+    .post-image-linked__zoom:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+
+    .has-lightbox {        overflow: hidden;
     }
 
     .image-lightbox {
