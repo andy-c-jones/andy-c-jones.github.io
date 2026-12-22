@@ -1,0 +1,331 @@
+---
+import Layout from "../../layouts/Layout.astro";
+
+const fields = [
+    { name: "one", label: "One tea bag", unit: "min", value: 4, min: 0, max: 60, step: 0.1 },
+    { name: "two", label: "Two tea bags", unit: "min", value: 2, min: 0, max: 60, step: 0.1 },
+    { name: "salary", label: "Annual salary per person", unit: "GBP", value: 36000, min: 0, max: 10000000, step: 0.01 },
+    { name: "price", label: "Price per tea bag", unit: "GBP", value: 0.05, min: 0, max: 100, step: 0.01 },
+    { name: "days", label: "Working days per year", unit: "days", value: 225, min: 1, max: 366, step: 1 },
+    { name: "brews", label: "Brews per person per day", unit: "cups", value: 2, min: 1, max: 100, step: 1 },
+    { name: "people", label: "People making tea", unit: "people", value: 10, min: 1, max: 1000000, step: 1 },
+];
+---
+
+<Layout pageTitle="Tea Bag Savings">
+    <section class="tea" aria-labelledby="tea-title">
+        <a class="back" href="/fun/">&#8592; Back to Fun</a>
+        <header class="tea-hero">
+            <div class="hero-copy">
+                <p class="kicker">Playground / The brew lab</p>
+                <h1 id="tea-title">Tea Bag<br />Savings<span>.</span></h1>
+                <p>One extra tea bag. A shorter wait. Does the time you get back pay for the bag?</p>
+            </div>
+            <svg class="brew-art" viewBox="0 0 400 240" aria-hidden="true">
+                <defs>
+                    <pattern id="tea-grid" width="21" height="21" patternUnits="userSpaceOnUse">
+                        <path d="M21 0H0V21" fill="none" stroke="#f4d299" stroke-opacity=".16" />
+                    </pattern>
+                    <radialGradient id="tea-halo">
+                        <stop stop-color="#f0ac60" stop-opacity=".32" />
+                        <stop offset="1" stop-color="#f0ac60" stop-opacity="0" />
+                    </radialGradient>
+                </defs>
+                <rect x="34" y="12" width="332" height="216" rx="18" fill="url(#tea-grid)" />
+                <ellipse cx="198" cy="127" rx="163" ry="107" fill="url(#tea-halo)" />
+                <circle cx="198" cy="122" r="95" fill="none" stroke="#e6bb80" stroke-opacity=".45" stroke-dasharray="3 7" />
+                <path d="M47 58h16m-8-8v16m274 78h14m-7-7v14M301 47h22m-11-11v22" stroke="#f0c58f" opacity=".8" />
+                <ellipse cx="196" cy="191" rx="112" ry="17" fill="#17100e" opacity=".6" />
+                <path d="M249 113h27a24 24 0 0 1 0 48h-31" fill="none" stroke="#f2bc78" stroke-width="12" />
+                <path d="M118 108h143l-9 49a40 40 0 0 1-39 33h-47a40 40 0 0 1-39-33Z" fill="#f3c180" />
+                <path d="M131 131h118l-5 25a31 31 0 0 1-31 26h-47a31 31 0 0 1-31-26Z" fill="#e1a15e" />
+                <ellipse cx="190" cy="108" rx="72" ry="16" fill="#f7d29d" />
+                <ellipse cx="190" cy="110" rx="61" ry="9" fill="#8a481c" />
+                <path d="M185 109q-17 8-20 35m34-35q14 10 16 31" fill="none" stroke="#fff1d2" stroke-width="2" />
+                <path d="m153 146 12-6 10 8-3 15-22-3Z" fill="#fff1d2" />
+                <path d="m204 145 10-8 12 4 3 16-22 4Z" fill="#fff1d2" />
+                <g class="steam" fill="none" stroke="#fff1d2" stroke-width="3" stroke-linecap="round">
+                    <path d="M165 88c-15-17 17-28 5-45" />
+                    <path d="M188 83c-13-19 17-30 6-50" />
+                    <path d="M213 89c-11-15 14-27 4-41" />
+                </g>
+            </svg>
+        </header>
+
+        <div class="workbench">
+            <form id="tea-inputs" class="panel" aria-labelledby="inputs-title">
+                <div class="panel-head">
+                    <div>
+                        <p class="kicker">01 / The recipe</p>
+                        <h2 id="inputs-title">Set up your brew</h2>
+                    </div>
+                    <button type="reset">Reset</button>
+                </div>
+                <p class="panel-intro">Start with the example, or plug in your office numbers.</p>
+                <div class="fields">
+                    {fields.map(({ name, label, unit, value, min, max, step }) => (
+                        <div class="field">
+                            <label for={`tea-${name}`}>{label}</label>
+                            <div class="field-control">
+                                <input id={`tea-${name}`} name={name} type="number" {value} {min} {max} {step} required aria-describedby={`tea-${name}-unit`} />
+                                <span id={`tea-${name}-unit`}>{unit}</span>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+                <noscript><p>Enable JavaScript to calculate savings from your inputs.</p></noscript>
+            </form>
+
+            <section class="panel results" aria-labelledby="results-title">
+                <p class="kicker">02 / The payoff</p>
+                <h2 id="results-title">Is it worth the extra bag?</h2>
+                <div class="tally" role="status" aria-atomic="true">
+                    <span id="tea-verdict">Estimated savings per year</span>
+                    <strong id="tea-total">&mdash;</strong>
+                    <span id="tea-note">Based on the office figures you enter.</span>
+                </div>
+                <dl class="stats">
+                    <div><dt>Net savings / cup</dt><dd id="tea-per-cup">&mdash;</dd></div>
+                    <div><dt>Time back / year</dt><dd id="tea-hours">&mdash;</dd></div>
+                    <div><dt>Extra bags / year</dt><dd id="tea-bags">&mdash;</dd></div>
+                </dl>
+                <div class="comparison" aria-label="Steeping time comparison">
+                    <div class="brew-row">
+                        <span>One bag</span>
+                        <span class="track" aria-hidden="true"><span id="tea-track-one"></span></span>
+                        <span id="tea-time-one">&mdash;</span>
+                    </div>
+                    <div class="brew-row">
+                        <span>Two bags</span>
+                        <span class="track" aria-hidden="true"><span id="tea-track-two"></span></span>
+                        <span id="tea-time-two">&mdash;</span>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <p class="method">
+            <strong>How it works:</strong> Value the minutes saved at the employee's pay rate, assuming an
+            eight-hour workday, then subtract the cost of the extra bag. Multiply by the office's yearly cups
+            for the total. This assumes every minute spent waiting could be used for work, so it estimates
+            the value of time, not cash off the payroll.
+            Inspired by the <a href="https://github.com/andy-c-jones/TeaBagSavings">original TeaBagSavings</a>.
+        </p>
+    </section>
+</Layout>
+
+<style>
+    .tea {
+        --brew-accent: light-dark(#874719, #ffc58d);
+        color-scheme: light;
+    }
+
+    :global(html[data-theme="dark"]) .tea { color-scheme: dark; }
+
+    .back {
+        display: inline-block;
+        margin-bottom: 0.8rem;
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+    }
+
+    .tea-hero {
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        align-items: center;
+        gap: 1rem;
+        padding: clamp(1.3rem, 4vw, 3rem);
+        border: 1px solid #795034;
+        border-radius: calc(var(--radius) * 2);
+        background: radial-gradient(ellipse at 82% 45%, #653a25, transparent 62%), #2b1d1b;
+        color: #fff1d8;
+    }
+
+    .kicker {
+        margin: 0 0 0.55rem;
+        color: var(--brew-accent);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+    }
+
+    .tea-hero .kicker, h1 span { color: #ffc58d; }
+
+    h1 {
+        font-size: clamp(2.9rem, 7.5vw, 5.5rem);
+        line-height: 0.93;
+        letter-spacing: -0.07em;
+    }
+
+    .hero-copy > p:last-child {
+        max-width: 33ch;
+        color: #edcfb3;
+    }
+
+    .brew-art { display: block; width: 100%; max-height: 16rem; }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .steam { animation: steep 3s ease-in-out 2; }
+        @keyframes steep {
+            50% { transform: translateY(-5px); opacity: 0.65; }
+        }
+        .track > span { transition: width 180ms ease-out; }
+    }
+
+    .workbench {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        margin-top: 1rem;
+    }
+
+    .panel {
+        min-width: 0;
+        padding: clamp(1rem, 2.8vw, 1.65rem);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+    }
+
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    h2 { margin: 0; }
+    .panel-intro { margin-top: 0.4rem; font-size: 0.87rem; }
+
+    button {
+        flex: none;
+        min-height: 2.75rem;
+        padding: 0.35rem 0.8rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface-muted);
+        color: var(--text-primary);
+        font: 600 0.8rem var(--font-sans);
+        cursor: pointer;
+    }
+
+    button:hover { border-color: var(--brew-accent); }
+    :is(button, input, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin-top: 1rem; }
+    .field { display: flex; flex-direction: column; }
+    .field label { display: block; margin-bottom: 0.22rem; font-size: 0.8rem; font-weight: 600; }
+    .field-control { position: relative; margin-top: auto; }
+
+    input {
+        width: 100%;
+        min-height: 2.75rem;
+        padding: 0.55rem 3.6rem 0.55rem 0.65rem;
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        background: var(--background);
+        color: var(--text-primary);
+        font: inherit;
+        font-variant-numeric: tabular-nums;
+    }
+
+    input:invalid { border-color: var(--brew-accent); }
+
+    .field-control span {
+        position: absolute;
+        inset-inline-end: 0.65rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-secondary);
+        font-size: 0.72rem;
+        pointer-events: none;
+    }
+
+    .tally {
+        display: grid;
+        gap: 0.25rem;
+        margin-top: 1rem;
+        padding: 0.9rem 1rem;
+        border-radius: 0.65rem;
+        background: #482b21;
+        color: #ffe4c1;
+        font-size: 0.82rem;
+    }
+
+    .tally strong {
+        color: #ffcc95;
+        font-size: clamp(1.65rem, 5vw, 3.2rem);
+        line-height: 1.05;
+        letter-spacing: -0.055em;
+        overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.65rem;
+        margin: 0.9rem 0;
+    }
+
+    .stats div { padding: 0.5rem 0; border-top: 1px solid var(--border); }
+    dt { color: var(--text-secondary); font-size: 0.72rem; }
+    dd { margin: 0; font-size: 0.95rem; font-weight: 700; overflow-wrap: anywhere; }
+    .comparison { display: grid; gap: 0.45rem; }
+    .brew-row { display: grid; grid-template-columns: 4.2rem 1fr 4.6rem; align-items: center; gap: 0.45rem; font-size: 0.78rem; }
+    .brew-row > :last-child { text-align: right; }
+    .track { height: 0.45rem; border-radius: 999px; background: var(--surface-muted); }
+    .track > span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--brew-accent); }
+    .brew-row:last-child .track > span { background: var(--accent); }
+    .method { max-width: 83ch; font-size: 0.87rem; }
+
+    @media (max-width: 43rem) {
+        .tea-hero { grid-template-columns: 1fr; gap: 0; }
+        .brew-art { max-height: 11rem; }
+        .workbench { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 23rem) {
+        .fields { grid-template-columns: 1fr; }
+    }
+</style>
+
+<script>
+    const form = document.querySelector<HTMLFormElement>("#tea-inputs");
+    const currency = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+    const number = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
+    const value = (name: string) => document.querySelector<HTMLInputElement>(`#tea-${name}`)?.valueAsNumber ?? NaN;
+    const text = (name: string, value: string) => {
+        const element = document.getElementById(`tea-${name}`);
+        if (element && element.textContent !== value) element.textContent = value;
+    };
+
+    function render() {
+        const one = value("one");
+        const two = value("two");
+        const days = value("days");
+        const cups = days * value("brews") * value("people");
+        const minutesSaved = one - two;
+        const perCup = minutesSaved * (value("salary") / (days * 8 * 60)) - value("price");
+        const valid = form?.matches(":valid") ?? false;
+        const total = perCup * cups;
+        const hours = minutesSaved * cups / 60;
+        const roundedTotal = Math.round(Math.abs(total) * 100);
+
+        text("verdict", !valid ? "Check your inputs" : !roundedTotal ? "Break-even per year" : total < 0 ? "Estimated extra cost per year" : "Estimated savings per year");
+        text("total", valid ? currency.format(roundedTotal ? Math.abs(total) : 0) : "\u2014");
+        text("note", !valid ? "Fill in each field with a value within its allowed range."
+            : total < 0 && roundedTotal ? "The extra bags cost more than the time is worth."
+            : roundedTotal ? "After paying for the extra tea bags."
+            : "No meaningful difference at these settings.");
+        text("per-cup", valid ? currency.format(Math.abs(perCup) < 0.005 ? 0 : perCup) : "\u2014");
+        text("hours", valid ? `${number.format(Math.abs(hours))} h${hours < 0 ? " lost" : ""}` : "\u2014");
+        text("bags", valid ? number.format(cups) : "\u2014");
+
+        for (const [name, minutes] of [["one", one], ["two", two]] as const) {
+            text(`time-${name}`, valid ? `${number.format(minutes)} min` : "\u2014");
+            const track = document.getElementById(`tea-track-${name}`);
+            if (track) track.style.width = valid && Math.max(one, two) > 0 ? `${100 * minutes / Math.max(one, two)}%` : "0%";
+        }
+    }
+
+    form?.addEventListener("input", render);
+    form?.addEventListener("submit", (event) => event.preventDefault());
+    form?.addEventListener("reset", () => requestAnimationFrame(render));
+    render();
+</script>

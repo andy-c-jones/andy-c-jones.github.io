@@ -564,6 +564,12 @@ small {
         flex-wrap: wrap;
     }
 
+    @media (max-width: 28rem) {
+        .nav {
+            gap: 0.5rem 1rem;
+        }
+    }
+
     .post-list__link {
         grid-template-columns: 1fr;
         gap: 0.15rem;
