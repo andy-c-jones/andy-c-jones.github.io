@@ -28,10 +28,29 @@ function containsWidgetLink(node: HastNode): boolean {
     return !!widgetLink(node) || ("children" in node && node.children.some(containsWidgetLink));
 }
 
-export async function renderPostReferences(html: string, post: string): Promise<Part[]> {
-    if (!/journal:|fun:/.test(html)) return [{ html }];
+type RenderOptions = { idPrefix?: string; demoteHeadings?: boolean };
+
+function scopeNode(node: HastNode, { idPrefix = "", demoteHeadings }: RenderOptions) {
+    if (node.type === "element") {
+        const props = node.properties ?? {};
+        if (typeof props.id === "string") props.id = idPrefix + props.id;
+        if (typeof props.href === "string" && props.href.startsWith("#") && props.href.length > 1) props.href = `#${idPrefix}${props.href.slice(1)}`;
+        for (const key of ["ariaDescribedBy", "ariaLabelledBy"]) {
+            const value = props[key];
+            if (Array.isArray(value)) props[key] = value.map((id) => idPrefix + id);
+        }
+        const level = /^h([1-5])$/.exec(node.tagName)?.[1];
+        if (demoteHeadings && level) node.tagName = `h${Number(level) + 1}`;
+    }
+    if ("children" in node) node.children.forEach((child) => scopeNode(child, { idPrefix, demoteHeadings }));
+}
+
+export async function renderPostReferences(html: string, post: string, options: RenderOptions = {}): Promise<Part[]> {
+    const scoped = !!(options.idPrefix || options.demoteHeadings);
+    if (!scoped && !/journal:|fun:/.test(html)) return [{ html }];
     const root = htmlToHast(html, { fragment: true });
-    if (root.type !== "root" || !containsWidgetLink(root)) return [{ html }];
+    if (scoped) scopeNode(root, options);
+    if (root.type !== "root" || !containsWidgetLink(root)) return [{ html: scoped && root.type === "root" ? hastToHtml(root.children) : html }];
 
     const entries = html.includes("journal:") ? new Map((await getJournalEntries()).map((entry) => [entry.id, entry])) : undefined;
     const parts: Part[] = [];

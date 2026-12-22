@@ -30,7 +30,7 @@ Run `node scripts/journal-mock.mjs` to generate 400 synthetic days over the last
 
 The generated files go in the ignored `src/content/journal/.mock/` directory, separate from app exports. They are loaded only by the dev server; production builds exclude them. If a mock date matches a real export, the real entry takes precedence. Mock source links use `example.com` and do not load external players.
 
-The homepage also includes mock days in dev. To preview posts and journal days together in its latest 20 items, generate mocks with an end date close to a recent post's publication date. The homepage timeline lists those same items, newest first, by title (untitled journal days show their date) and jumps to each card; on mobile, open **Jump to entry** above the feed. Feed cards show post hero images and the first available journal source thumbnail. The profile lives on the About Me page (`/about/`).
+The homepage also includes mock days in dev. To preview posts and journal days together in its latest 20 items, generate mocks with an end date close to a recent post's publication date. The homepage timeline lists those same items, newest first, by title (untitled journal days show their date) and jumps to each card; on mobile, open **Jump to entry** above the feed. The feed renders each post and journal day in full, using the same components as their own pages; Fun app embeds in the feed load only when clicked, and YouTube players always load on click. In the timeline, posts are highlighted with a filled marker, a bold title and a **Post** tag. The profile lives on the About Me page (`/about/`).
 
 ### Referencing the journal in a blog post
 

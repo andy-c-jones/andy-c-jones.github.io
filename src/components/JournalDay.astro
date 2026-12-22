@@ -1,0 +1,81 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { micromark } from "micromark";
+import JournalSource from "./JournalSource.astro";
+import { formatJournalDate } from "../utils/journal";
+import { journalSourceAnchor } from "../utils/journalEntries";
+
+interface Props {
+    entry: CollectionEntry<"journal">;
+    /** In a feed: link to the entry page, use h2 and skip per-item anchors (they belong to the entry page). */
+    inFeed?: boolean;
+}
+
+const { entry, inFeed = false } = Astro.props;
+const { date, title, sources } = entry.data;
+const href = `/journal/${date}/`;
+const day = formatJournalDate(date);
+const reflection = micromark(entry.body ?? "", { allowDangerousHtml: false, allowDangerousProtocol: false });
+const seenUrls = new Set<string>();
+const sourceCards = sources.map((source) => {
+    const anchor = inFeed || seenUrls.has(source.url) ? undefined : journalSourceAnchor(source.url);
+    seenUrls.add(source.url);
+    return { source, anchor };
+});
+const Heading = inFeed ? "h2" : "h1";
+const SourcesHeading = inFeed ? "h3" : "h2";
+const sourcesId = `journal-sources-${date}`;
+---
+
+<article class="prose journal-day">
+    {title ? (
+        <Heading class="journal-day__title">{inFeed ? <a href={href}>{title}</a> : title}</Heading>
+    ) : (
+        <Heading class="sr-only">Journal entry for {day}</Heading>
+    )}
+    <p class="post-meta">
+        <span>Journal</span>
+        <span aria-hidden="true">&middot;</span>
+        {inFeed && !title ? <a href={href}><time datetime={date}>{day}</time></a> : <time datetime={date}>{day}</time>}
+    </p>
+    <div class="reflection" set:html={reflection} />
+    {sources.length > 0 && (
+        <section aria-labelledby={sourcesId}>
+            <SourcesHeading id={sourcesId}>Reading, watching and listening</SourcesHeading>
+            <ol class="sources" role="list">
+                {sourceCards.map(({ source, anchor }) => <JournalSource source={source} anchor={anchor} headingLevel={inFeed ? 4 : 3} />)}
+            </ol>
+        </section>
+    )}
+</article>
+
+<style>
+    .journal-day {
+        overflow-wrap: anywhere;
+        min-width: 0;
+    }
+
+    .journal-day__title {
+        margin-top: 0.7rem;
+    }
+
+    .journal-day .post-meta a {
+        color: inherit;
+    }
+
+    .reflection :global(img) {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .reflection :global(pre) {
+        overflow-x: auto;
+    }
+
+    ol.sources {
+        display: grid;
+        gap: 1rem;
+        list-style: none;
+        padding: 0;
+    }
+</style>

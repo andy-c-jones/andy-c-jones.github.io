@@ -1,44 +1,35 @@
 ---
 import { getCollection } from "astro:content";
 import FeedTimeline from "../components/FeedTimeline.astro";
+import JournalDay from "../components/JournalDay.astro";
+import PostArticle from "../components/PostArticle.astro";
 import Layout from "../layouts/Layout.astro";
 import { getEntrySlug } from "../utils/content";
-import { formatJournalDate, getJournalThumbnail } from "../utils/journal";
+import { formatJournalDate } from "../utils/journal";
 import { getJournalEntries } from "../utils/journalEntries";
-import { markdownPreview } from "../utils/markdownPreview";
 
 const [posts, journalEntries] = await Promise.all([getCollection("posts"), getJournalEntries()]);
 const postDateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
 const feed = [
-    ...posts.map((post) => {
-        const slug = getEntrySlug(post);
-        const { title, date, description } = post.data;
-        return {
-            id: `post-${slug}`,
-            href: `/posts/${slug}/`,
-            type: "Post",
-            title,
-            date,
-            image: post.data.image.url || null,
-            preview: () => markdownPreview(description?.trim() || post.body || ""),
-        };
-    }),
+    ...posts.map((post) => ({
+        id: `post-${getEntrySlug(post)}`,
+        type: "Post" as const,
+        title: post.data.title,
+        date: post.data.date,
+        dateLabel: postDateFormat.format(new Date(post.data.date)),
+        post,
+    })),
     ...journalEntries.map((entry) => ({
         id: `journal-${entry.id}`,
-        href: `/journal/${entry.id}/`,
-        type: "Journal",
+        type: "Journal" as const,
         title: entry.data.title,
         date: entry.id,
-        image: entry.data.sources.map(getJournalThumbnail).find(Boolean) ?? null,
-        preview: () => markdownPreview(entry.body ?? "") || (entry.data.sources[0]?.title ?? ""),
+        dateLabel: formatJournalDate(entry.id),
+        entry,
     })),
 ]
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || a.id.localeCompare(b.id))
-    .slice(0, 20)
-    .map((item) => ({
-        ...item,
-        dateLabel: item.type === "Journal" ? formatJournalDate(item.date) : postDateFormat.format(new Date(item.date)),
-    }));
+    .slice(0, 20);
 ---
 
 <Layout pageTitle="Dark Peak Development">
@@ -56,45 +47,13 @@ const feed = [
         <section class="feed-content" aria-label="Latest posts and journal entries">
             {feed.length === 0 && <p>No posts or journal entries yet.</p>}
             <ol class="feed" role="list">
-                {feed.map((item, index) => {
-                    const preview = item.preview();
-                    return (
-                        <li>
-                            <article id={item.id} class="feed-card" tabindex="-1">
-                                {item.image && (
-                                    <a class="feed-card__media" href={item.href} tabindex="-1" aria-hidden="true">
-                                        <img
-                                            src={item.image}
-                                            alt=""
-                                            width="480"
-                                            height="270"
-                                            loading={index < 2 ? "eager" : "lazy"}
-                                            decoding="async"
-                                            referrerpolicy="no-referrer"
-                                            onerror="this.parentElement.hidden = true"
-                                        />
-                                    </a>
-                                )}
-                                <div class="feed-card__body">
-                                    <div class="feed-card__meta">
-                                        <span class="feed-card__type" data-type={item.type}>{item.type}</span>
-                                        {item.title ? (
-                                            <time datetime={item.date}>{item.dateLabel}</time>
-                                        ) : (
-                                            <a class="feed-card__date-link" href={item.href}><time datetime={item.date}>{item.dateLabel}</time></a>
-                                        )}
-                                    </div>
-                                    {item.title && (
-                                        <h2>
-                                            <a href={item.href}>{item.title}</a>
-                                        </h2>
-                                    )}
-                                    {preview && <p>{preview}</p>}
-                                </div>
-                            </article>
-                        </li>
-                    );
-                })}
+                {feed.map((item, index) => (
+                    <li id={item.id} class="feed-card" data-type={item.type} tabindex="-1">
+                        {"post" in item
+                            ? <PostArticle entry={item.post} inFeed eagerHero={index < 2} />
+                            : <JournalDay entry={item.entry} inFeed />}
+                    </li>
+                ))}
             </ol>
             <nav class="feed-archives" aria-label="Browse archives">
                 <a href="/posts/">All posts</a>
@@ -162,6 +121,11 @@ const feed = [
 
         .feed-timeline-desktop {
             display: block;
+            position: sticky;
+            top: 1.25rem;
+            max-height: calc(100vh - 2.5rem);
+            overflow-y: auto;
+            overscroll-behavior: contain;
         }
     }
 
@@ -173,64 +137,19 @@ const feed = [
 
     .feed {
         display: grid;
-        gap: 0.85rem;
+        gap: 1.5rem;
         margin: 0;
         padding: 0;
         list-style: none;
     }
 
     .feed-card {
-        padding: clamp(1rem, 3vw, 1.5rem);
+        padding: clamp(1rem, 3vw, 1.75rem);
         border: 1px solid var(--border);
         border-radius: var(--radius);
         background: var(--surface);
         scroll-margin-top: 1rem;
         overflow-wrap: anywhere;
-    }
-
-    .feed-card__body {
-        min-width: 0;
-    }
-
-    .feed-card__media {
-        display: block;
-        margin-bottom: 0.85rem;
-        overflow: hidden;
-        border: 1px solid var(--border);
-        border-radius: calc(var(--radius) - 0.25rem);
-        background: var(--surface-muted);
-    }
-
-    .feed-card__media[hidden] {
-        display: none;
-    }
-
-    .feed-card__media img {
-        display: block;
-        width: 100%;
-        height: auto;
-        aspect-ratio: 16 / 9;
-        object-fit: cover;
-    }
-
-    @media (min-width: 40rem) {
-        .feed-card:has(> .feed-card__media:not([hidden])) {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) clamp(9rem, 28%, 13rem);
-            align-items: start;
-            gap: 1.25rem;
-        }
-
-        .feed-card__media {
-            grid-column: 2;
-            grid-row: 1;
-            margin-bottom: 0;
-        }
-
-        .feed-card__body {
-            grid-column: 1;
-            grid-row: 1;
-        }
     }
 
     .feed-card:target,
@@ -239,38 +158,21 @@ const feed = [
         outline-offset: 2px;
     }
 
-    .feed-card__meta {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.6rem;
-        margin-bottom: 0.45rem;
-        color: var(--text-secondary);
-        font-size: 0.8rem;
+    .feed-card :global(.prose) {
+        max-width: 70ch;
     }
 
-    .feed-card__type {
-        padding: 0.08rem 0.5rem;
-        border-radius: 999px;
-        background: var(--surface-muted);
-        color: var(--text-primary);
-        font-weight: 600;
+    .feed-card :global(.post-hero) {
+        margin-top: 0;
     }
 
-    .feed-card__type[data-type="Journal"] {
-        color: var(--accent);
+    .feed-card :global(:is(.post-article__title, .journal-day__title)) {
+        margin-top: 0.3rem;
     }
 
-    .feed-card__date-link {
-        color: inherit;
-    }
-
-    .feed-card h2 {
-        margin: 0;
-    }
-
-    .feed-card p {
-        margin-top: 0.5rem;
+    .feed-card :global(.journal-day > .post-meta:first-child),
+    .feed-card :global(.journal-day > .sr-only:first-child + .post-meta) {
+        margin-top: 0;
     }
 
     .feed-archives {

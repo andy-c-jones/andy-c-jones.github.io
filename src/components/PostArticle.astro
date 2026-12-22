@@ -1,0 +1,36 @@
+---
+import { render, type CollectionEntry } from "astro:content";
+import PostReferences from "./PostReferences.astro";
+import { getEntrySlug } from "../utils/content";
+
+interface Props {
+    entry: CollectionEntry<"posts">;
+    /** In a feed: link the title, use h2, scope IDs and click-to-load apps. */
+    inFeed?: boolean;
+    eagerHero?: boolean;
+}
+
+const { entry, inFeed = false, eagerHero = !inFeed } = Astro.props;
+const slug = getEntrySlug(entry);
+const { title, author, date, image } = entry.data;
+const { Content } = await render(entry);
+const Heading = inFeed ? "h2" : "h1";
+---
+
+<article class="prose post-article">
+    <figure class="post-hero">
+        <img class="post-hero__image" src={image.url} alt={image.alt} loading={eagerHero ? "eager" : "lazy"} decoding="async" />
+    </figure>
+    <p class="profile__eyebrow">Post</p>
+    <Heading class="post-article__title">{inFeed ? <a href={`/posts/${slug}/`}>{title}</a> : title}</Heading>
+    <p class="post-meta">
+        <span>{author}</span>
+        <span aria-hidden="true">&middot;</span>
+        <time datetime={date}>
+            {new Date(date).toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })}
+        </time>
+    </p>
+    <PostReferences post={slug} idPrefix={inFeed ? `post-${slug}-` : undefined} demoteHeadings={inFeed} deferApps={inFeed}>
+        <Content />
+    </PostReferences>
+</article>
