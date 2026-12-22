@@ -22,7 +22,12 @@ const { items } = Astro.props;
                         </>
                     ) : (
                         <>
-                            {title ? <span class="feed-timeline__title">{title}</span> : <time class="feed-timeline__date" datetime={date}>{dateLabel}</time>}
+                            {title ? (
+                                <>
+                                    <span class="feed-timeline__title">{title}</span>
+                                    <span class="feed-timeline__meta"><time datetime={date}>{dateLabel}</time></span>
+                                </>
+                            ) : <time class="feed-timeline__date" datetime={date}>{dateLabel}</time>}
                             <span class="sr-only"> (Journal)</span>
                         </>
                     )}
@@ -102,6 +107,10 @@ const { items } = Astro.props;
         border-radius: 50%;
         background: var(--accent);
         box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .feed-timeline__title {
+        display: block;
     }
 
     .feed-timeline__meta {
