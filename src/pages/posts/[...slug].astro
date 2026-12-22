@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
+import JournalReferences from "../../components/JournalReferences.astro";
 import MarkdownPostsLayout from "../../layouts/MarkdownPostsLayout.astro";
 import { getEntrySlug } from "../../utils/content";
 
@@ -17,5 +18,5 @@ const { Content } = await render(entry);
 ---
 
 <MarkdownPostsLayout frontmatter={entry.data} currentSlug={getEntrySlug(entry)}>
-    <Content />
+    <JournalReferences post={getEntrySlug(entry)}><Content /></JournalReferences>
 </MarkdownPostsLayout>

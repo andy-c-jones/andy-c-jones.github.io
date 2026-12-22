@@ -12,3 +12,31 @@ My personal site and blog which can be found at [darkpeak.dev](https://darkpeak.
 | `npm run build`   | Build your production site to `./dist/`      |
 | `npm run preview` | Preview your build locally, before deploying |
 
+## Publishing the journal
+
+Export a day from the journal app into your local website checkout as UTF-8 Markdown at `src/content/journal/YYYY-MM-DD.md`. Use the same quoted calendar date in the YAML frontmatter as in the filename. The Markdown body is the reflection; raw HTML is not rendered.
+
+The frontmatter must include a `sources` list in the order you want it displayed, or `sources: []` for a reflection without sources. Each source needs a `type` (`youtube`, `podcast`, `book`, or `article`), a nonblank `title`, and an absolute HTTPS `url`. An optional `thumbnailUrl` must also use absolute HTTPS. An optional plain-text `creator` credits the channel, podcast, or author on the card; otherwise the source hostname is shown. Add an optional plain-text `note`: a sentence or two about the thought or insight the source sparked. It appears on the card separately from the day's reflection; missing or blank notes are hidden. No embed code or other source fields are accepted.
+
+Use the direct video or episode page to enable an embed: standard YouTube video, Shorts, live and share URLs are supported, as are Spotify episode URLs on `open.spotify.com`. Other podcast links and unrecognized YouTube URLs render as linked cards. For books, supply the purchase URL and, if available, a cover image you can use. Thumbnails load in readers' browsers; the build does not download them.
+
+Review the export locally with `npm run dev` at `/journal/`, then commit the entry and publish through the site's existing Git workflow. Exporting does not publish; anything committed to this public repository is public.
+
+### Previewing the timeline at scale
+
+Run `node scripts/journal-mock.mjs` to generate 400 synthetic days over the last three years. Pass an end date, such as `node scripts/journal-mock.mjs 2026-12-22`, to reproduce a particular preview. Run `node scripts/journal-mock.mjs --clear` to remove only generated files.
+
+The generated files go in the ignored `src/content/journal/.mock/` directory, separate from app exports. They are loaded only by the dev server; production builds exclude them. If a mock date matches a real export, the real entry takes precedence. Mock source links use `example.com` and do not load external players.
+
+### Referencing the journal in a blog post
+
+Put either Markdown link on its own line, with a blank line on each side:
+
+```markdown
+[Journal](journal:2025-02-03)
+
+[Journal item](<journal:2025-02-03#https://example.com/my-source>)
+```
+
+The first creates a card with the date and a reflection preview. The second uses the item's exact exported `url`; it shows the item title and type, and opens the entry at that item. Cards use an available thumbnail or a date tile. Item links stay valid when reordered, but changing a source URL requires updating references to it. When a day repeats the same source URL, the link opens the first occurrence. A missing day or item fails the build with the referring post's name.
+

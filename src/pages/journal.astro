@@ -1,0 +1,44 @@
+---
+import JournalTimeline from "../components/JournalTimeline.astro";
+import Layout from "../layouts/Layout.astro";
+import { getJournalEntries } from "../utils/journalEntries";
+
+const entries = await getJournalEntries();
+---
+
+<Layout pageTitle="Journal">
+    <section>
+        <header class="journal-intro">
+            <p class="profile__eyebrow">Field notes</p>
+            <h1>Journal</h1>
+            <p>What I've been reading, watching and listening to, and what it made me think about.</p>
+        </header>
+        {entries.length === 0 ? (
+            <p>No journal entries yet. New reflections and reading, watching and listening lists will appear here.</p>
+        ) : (
+            <JournalTimeline entries={entries} />
+        )}
+    </section>
+</Layout>
+
+<style>
+    .journal-intro {
+        padding: clamp(1.3rem, 5vw, 3rem);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background:
+            radial-gradient(ellipse at 100% 0%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 70%),
+            var(--surface);
+    }
+
+    .journal-intro h1 {
+        font-size: clamp(2.5rem, 9vw, 5.2rem);
+        letter-spacing: -0.07em;
+    }
+
+    .journal-intro p:last-child {
+        max-width: 46ch;
+        margin-top: 0.5rem;
+        font-size: clamp(1rem, 2.8vw, 1.17rem);
+    }
+</style>
