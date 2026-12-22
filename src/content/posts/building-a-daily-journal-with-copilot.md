@@ -7,7 +7,7 @@ tags: ['AI', 'Agentic AI', 'GitHub Copilot', '.NET', 'WinUI 3', 'Astro']
 categories: ['AI Engineering']
 
 image:
-    url: '/images/daily-journal-app.webp'
+    url: '/images/daily-journal-app.png'
     alt: 'The Daily Journal Windows app showing Monday 21 December 2026: a calendar and saved days on the left, and a YouTube source card for Bertha (Intro Theme) with its note on the right'
 
 ---
@@ -64,7 +64,7 @@ Keeping the logic in a plain class library means the interesting behaviour is te
 
 The window has a calendar and a **Saved days** list on the left, and the selected day on the right.
 
-![The Daily Journal Windows app showing Monday 21 December 2026: a calendar and saved days on the left, and a YouTube source card for Bertha (Intro Theme) with its note on the right](/images/daily-journal-app.webp)
+![The Daily Journal Windows app showing Monday 21 December 2026: a calendar and saved days on the left, and a YouTube source card for Bertha (Intro Theme) with its note on the right](/images/daily-journal-app.png)
 
 1. **Pick a day.** I can pick any date in the calendar or open one from the saved list. A past date without an entry becomes a new backdated entry as soon as I edit it. Saved days are labelled by whether they have a private draft, an exported Markdown file, or both.
 2. **Paste a link.** A YouTube video, a podcast episode, an article, a book link or a bare ISBN. A card appears immediately and the cursor jumps into its note box. That detail is the whole point: the only thing I have to type is the thought.
