@@ -1,5 +1,6 @@
 ---
 import { render, type CollectionEntry } from "astro:content";
+import PostImages from "./PostImages.astro";
 import PostReferences from "./PostReferences.astro";
 import { getEntrySlug } from "../utils/content";
 
@@ -30,7 +31,9 @@ const Heading = inFeed ? "h2" : "h1";
             {new Date(date).toLocaleDateString("en-GB", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })}
         </time>
     </p>
-    <PostReferences post={slug} idPrefix={inFeed ? `post-${slug}-` : undefined} demoteHeadings={inFeed} deferApps={inFeed}>
-        <Content />
-    </PostReferences>
+    <PostImages>
+        <PostReferences post={slug} idPrefix={inFeed ? `post-${slug}-` : undefined} demoteHeadings={inFeed} deferApps={inFeed}>
+            <Content />
+        </PostReferences>
+    </PostImages>
 </article>
