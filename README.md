@@ -40,3 +40,15 @@ Put either Markdown link on its own line, with a blank line on each side:
 
 The first creates a card with the date and a reflection preview. The second uses the item's exact exported `url`; it shows the item title and type, and opens the entry at that item. Cards use an available thumbnail or a date tile. Item links stay valid when reordered, but changing a source URL requires updating references to it. When a day repeats the same source URL, the link opens the first occurrence. A missing day or item fails the build with the referring post's name.
 
+### Embedding a Fun project in a blog post
+
+Put each link in its own Markdown paragraph:
+
+```markdown
+[Tea Bag Savings](fun:tea-bag-savings)
+
+[Conway's Game of Life](fun:game-of-life#embed)
+```
+
+The first renders a thumbnail, title and summary linking to the project. Add `#embed` to put the working app directly in the post; readers can also open its full page. Use the slug from the Fun page's URL. An unknown slug fails the build with the post's name.
+

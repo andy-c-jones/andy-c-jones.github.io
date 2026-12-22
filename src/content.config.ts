@@ -21,7 +21,7 @@ const posts = defineCollection({
     base: "./src/content/posts",
     pattern: import.meta.env.DEV
       ? "**/*.{md,mdx}"
-      : ["**/*.{md,mdx}", "!journal-reference-demo.md"],
+      : ["**/*.{md,mdx}", "!journal-reference-demo.md", "!fun-widget-demo.md"],
   }),
   schema: z.object({
     title: z.string(),

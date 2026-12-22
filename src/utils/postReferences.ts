@@ -1,4 +1,5 @@
 import { hastToHtml, htmlToHast, markdownToHast, type HastNode } from "satteri";
+import { funPages } from "../data/fun-pages";
 import { formatJournalDate, getJournalSourceCredit, getJournalThumbnail, journalSourceLabels, parseHttpsUrl } from "./journal";
 import { getJournalEntries, journalSourceAnchor } from "./journalEntries";
 
@@ -9,20 +10,20 @@ type Card = {
     credit?: string;
     thumbnail: string | null;
     preview?: string;
-    date: string;
+    date?: string;
 };
 
-type Part = { html: string } | { card: Card };
+type Part = { html: string } | { card: Card } | { app: { href: string; title: string } };
 
-function isJournalLink(node: HastNode) {
+function widgetLink(node: HastNode) {
     return node.type === "element" && node.tagName === "a"
-        && typeof node.properties?.href === "string" && node.properties.href.startsWith("journal:")
+        && typeof node.properties?.href === "string" && /^(journal|fun):/.test(node.properties.href)
         ? node.properties.href
         : undefined;
 }
 
-function containsJournalLink(node: HastNode): boolean {
-    return !!isJournalLink(node) || ("children" in node && node.children.some(containsJournalLink));
+function containsWidgetLink(node: HastNode): boolean {
+    return !!widgetLink(node) || ("children" in node && node.children.some(containsWidgetLink));
 }
 
 function textContent(node: HastNode): string {
@@ -35,12 +36,12 @@ function previewReflection(body: string) {
     return text.length > 145 ? `${text.slice(0, 144).replace(/\s+\S*$/, "") || text.slice(0, 144)}…` : text;
 }
 
-export async function renderJournalReferences(html: string, post: string): Promise<Part[]> {
-    if (!html.includes("journal:")) return [{ html }];
+export async function renderPostReferences(html: string, post: string): Promise<Part[]> {
+    if (!/journal:|fun:/.test(html)) return [{ html }];
     const root = htmlToHast(html, { fragment: true });
-    if (root.type !== "root" || !containsJournalLink(root)) return [{ html }];
+    if (root.type !== "root" || !containsWidgetLink(root)) return [{ html }];
 
-    const entries = new Map((await getJournalEntries()).map((entry) => [entry.id, entry]));
+    const entries = html.includes("journal:") ? new Map((await getJournalEntries()).map((entry) => [entry.id, entry])) : undefined;
     const parts: Part[] = [];
     let markup: typeof root.children = [];
     const fail = (details: string): never => {
@@ -49,18 +50,36 @@ export async function renderJournalReferences(html: string, post: string): Promi
 
     for (const node of root.children) {
         const href = node.type === "element" && node.tagName === "p" && node.children.length === 1
-            ? isJournalLink(node.children[0])
+            ? widgetLink(node.children[0])
             : undefined;
         if (!href) {
-            if (containsJournalLink(node)) fail("Put each journal link in its own Markdown paragraph.");
+            if (containsWidgetLink(node)) {
+                throw new Error(`Widget reference in post "${post}": Put each journal or Fun link in its own Markdown paragraph.`);
+            }
             markup.push(node);
+            continue;
+        }
+
+        if (href.startsWith("fun:")) {
+            const parsed = /^fun:([a-z0-9-]+)(#embed)?$/.exec(href);
+            if (!parsed) throw new Error(`Fun reference in post "${post}": "${href}" must use fun:page-slug or fun:page-slug#embed.`);
+            const [, slug, embed] = parsed;
+            const page = funPages.get(slug);
+            if (!page) throw new Error(`Fun reference in post "${post}": No Fun page exists for "${slug}".`);
+
+            parts.push({ html: hastToHtml(markup) });
+            markup = [];
+            const url = `/fun/${slug}/`;
+            parts.push(embed
+                ? { app: { href: url, title: page.title } }
+                : { card: { href: url, title: page.title, label: "Fun project", thumbnail: page.thumbnail, preview: page.summary } });
             continue;
         }
 
         const parsed = /^journal:(\d{4}-\d{2}-\d{2})(?:#(.+))?$/.exec(href);
         if (!parsed) return fail(`"${href}" must use journal:YYYY-MM-DD or journal:YYYY-MM-DD#https://source.example.`);
         const [, id, url] = parsed;
-        const entry = entries.get(id);
+        const entry = entries?.get(id);
         if (!entry) return fail(`No journal entry exists for ${id}.`);
         if (url && !parseHttpsUrl(url)) return fail(`The item reference for ${id} must use its absolute HTTPS source URL: ${url}`);
         const source = url ? entry.data.sources.find((item) => item.url === url) : undefined;

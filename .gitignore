@@ -6,6 +6,7 @@ dist/
 .cache/
 /src/content/journal/.mock/
 /src/content/posts/journal-reference-demo.md
+/src/content/posts/fun-widget-demo.md
 
 # dependencies
 node_modules/
