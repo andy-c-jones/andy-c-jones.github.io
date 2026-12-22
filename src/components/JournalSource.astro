@@ -6,7 +6,7 @@ interface Props {
     source: CollectionEntry<"journal">["data"]["sources"][number];
 }
 
-const { title, type, url, thumbnailUrl } = Astro.props.source;
+const { title, type, url, thumbnailUrl, note } = Astro.props.source;
 const videoId = type === "youtube" ? getYouTubeVideoId(url) : null;
 const episodeId = type === "podcast" ? getSpotifyEpisodeId(url) : null;
 const thumbnail = thumbnailUrl ?? (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null);
@@ -45,6 +45,12 @@ const [label, action] = labels[type];
             <span class="source__action">{action}</span>
         </div>
     </div>
+    {note && (
+        <div class="source__note">
+            <span class="profile__eyebrow">What it sparked</span>
+            <p>{note}</p>
+        </div>
+    )}
     {episodeId && (
         <iframe src={`https://open.spotify.com/embed/episode/${episodeId}`} title={`Listen to ${title} on Spotify`}
             class="podcast" loading="lazy" height="152" allow="encrypted-media; fullscreen; picture-in-picture"></iframe>
@@ -95,6 +101,18 @@ const [label, action] = labels[type];
     .source__action {
         color: var(--text-secondary);
         font-size: 0.85rem;
+    }
+
+    .source__note {
+        margin: 0 1rem 1rem;
+        padding: 0.65rem 0.8rem;
+        border-inline-start: 2px solid var(--accent);
+        background: var(--surface-muted);
+    }
+
+    .source__note p {
+        margin: 0.25rem 0 0;
+        white-space: pre-line;
     }
 
     .thumbnail {

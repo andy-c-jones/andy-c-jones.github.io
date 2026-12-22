@@ -56,6 +56,7 @@ const journal = defineCollection({
       title: z.string().trim().min(1),
       url: httpsUrl,
       thumbnailUrl: httpsUrl.optional(),
+      note: z.string().trim().optional(),
     })),
   }),
 });
