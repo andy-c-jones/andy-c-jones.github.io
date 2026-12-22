@@ -1,41 +1,21 @@
 ---
-import { getCollection } from "astro:content";
 import FeedTimeline from "../components/FeedTimeline.astro";
 import JournalDay from "../components/JournalDay.astro";
 import PostArticle from "../components/PostArticle.astro";
+import RssLink from "../components/RssLink.astro";
 import Layout from "../layouts/Layout.astro";
-import { getEntrySlug } from "../utils/content";
-import { formatJournalDate } from "../utils/journal";
-import { getJournalEntries } from "../utils/journalEntries";
+import { getFeedItems } from "../utils/feed";
 
-const [posts, journalEntries] = await Promise.all([getCollection("posts"), getJournalEntries()]);
-const postDateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
-const feed = [
-    ...posts.map((post) => ({
-        id: `post-${getEntrySlug(post)}`,
-        type: "Post" as const,
-        title: post.data.title,
-        date: post.data.date,
-        dateLabel: postDateFormat.format(new Date(post.data.date)),
-        post,
-    })),
-    ...journalEntries.map((entry) => ({
-        id: `journal-${entry.id}`,
-        type: "Journal" as const,
-        title: entry.data.title,
-        date: entry.id,
-        dateLabel: formatJournalDate(entry.id),
-        entry,
-    })),
-]
-    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date) || a.id.localeCompare(b.id))
-    .slice(0, 20);
+const feed = await getFeedItems();
 ---
 
 <Layout pageTitle="Dark Peak Development">
     <header class="feed-intro">
         <p class="profile__eyebrow">Dark Peak Development</p>
-        <h1>Latest writing</h1>
+        <div class="feed-intro__title">
+            <h1>Latest writing</h1>
+            <RssLink showLabel />
+        </div>
     </header>
     <div class="feed-layout">
         {feed.length > 0 && (
@@ -75,7 +55,15 @@ const feed = [
     }
 
     .feed-intro h1 {
-        margin-top: 0.3rem;
+        margin: 0.3rem 0 0;
+    }
+
+    .feed-intro__title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
     }
 
     .feed-content {

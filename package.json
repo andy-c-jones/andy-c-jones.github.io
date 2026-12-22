@@ -10,6 +10,7 @@
     "astro": "astro"
   },
   "dependencies": {
+    "@astrojs/rss": "^4.0.20",
     "astro": "^7.5.2",
     "micromark": "^4.0.2",
     "satteri": "^0.11.7"
