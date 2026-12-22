@@ -1,6 +1,6 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { getJournalThumbnail, getSpotifyEpisodeId, getYouTubeVideoId, journalSourceLabels } from "../utils/journal";
+import { getJournalSourceCredit, getJournalThumbnail, getSpotifyEpisodeId, getYouTubeVideoId, journalSourceLabels } from "../utils/journal";
 
 interface Props {
     source: CollectionEntry<"journal">["data"]["sources"][number];
@@ -43,7 +43,9 @@ const actions = {
         <div>
             <span class="profile__eyebrow">{journalSourceLabels[type]}</span>
             <h3><a href={url}>{title}</a></h3>
-            <span class="source__action">{actions[type]}</span>
+            <span class="source__meta">
+                {getJournalSourceCredit(source)} <span aria-hidden="true">&middot;</span> {actions[type]}
+            </span>
         </div>
     </div>
     {note && (
@@ -105,7 +107,7 @@ const actions = {
         padding: 1rem;
     }
 
-    .source__action {
+    .source__meta {
         color: var(--text-secondary);
         font-size: 0.85rem;
     }

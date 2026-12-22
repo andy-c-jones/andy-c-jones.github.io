@@ -37,6 +37,10 @@ export const journalSourceLabels = {
     article: "Article",
 };
 
+export function getJournalSourceCredit({ creator, url }: { creator?: string; url: string }) {
+    return creator || new URL(url).hostname;
+}
+
 export function getJournalThumbnail(source: {
     type: keyof typeof journalSourceLabels;
     url: string;

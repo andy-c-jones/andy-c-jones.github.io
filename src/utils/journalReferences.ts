@@ -1,11 +1,12 @@
 import { hastToHtml, htmlToHast, markdownToHast, type HastNode } from "satteri";
-import { formatJournalDate, getJournalThumbnail, journalSourceLabels, parseHttpsUrl } from "./journal";
+import { formatJournalDate, getJournalSourceCredit, getJournalThumbnail, journalSourceLabels, parseHttpsUrl } from "./journal";
 import { getJournalEntries, journalSourceAnchor } from "./journalEntries";
 
 type Card = {
     href: string;
     title: string;
     label: string;
+    credit?: string;
     thumbnail: string | null;
     preview?: string;
     date: string;
@@ -72,6 +73,7 @@ export async function renderJournalReferences(html: string, post: string): Promi
                 href: `/journal/${id}/#${journalSourceAnchor(source.url)}`,
                 title: source.title,
                 label: journalSourceLabels[source.type],
+                credit: getJournalSourceCredit(source),
                 thumbnail: getJournalThumbnail(source),
                 date: id,
             },

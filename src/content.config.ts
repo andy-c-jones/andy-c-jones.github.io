@@ -49,6 +49,7 @@ const journalSchema = z.strictObject({
     title: z.string().trim().min(1),
     url: httpsUrl,
     thumbnailUrl: httpsUrl.optional(),
+    creator: z.string().trim().optional(),
     note: z.string().trim().optional(),
   })),
 });
