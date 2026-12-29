@@ -13,9 +13,10 @@ image:
 
 ---
 
-I have been building a small browser-based multiplayer platformer in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language. What makes Blood interesting to me is that it **prioritises correctness and testability over compile time**. Integer overflow is checked in every build mode, including release. Effects are typed: every function declares the outside-world services it uses and the failures it can raise, and a test can swap in different handlers. A package has to say which capabilities, like the network or the file system, it and each of its dependencies may use. Tests sit next to the code as first-class syntax, and verification is built in, through refinement types, `requires` and `ensures` contracts, allocation budgets and a fuzzing test runner. All of that is extra work for the compiler. The toolchain's answer, covered in the [first section](#only-re-checking-and-re-testing-what-changed), is to avoid repeating work rather than to cut the checks. I haven't benchmarked Blood's compiler against `rustc` or `dotnet build`, so I can't give you numbers. But reading the language reference, it's clear where the trade-off sits.
+I have been building a small browser-based multiplayer platformer in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language. What makes Blood interesting to me is that it **prioritises correctness and testability which makes sense but my fear has always been that this must impact compile time**. Integer overflow is checked in every build mode, including release. Effects are typed: every function declares the outside-world services it uses and the failures it can raise, and a test can swap in different handlers. A package has to say which capabilities, like the network or the file system, it and each of its dependencies may use. Tests sit next to the code as first-class syntax, and verification is built in, through refinement types, `requires` and `ensures` contracts, allocation budgets and a fuzzing test runner. All of that is extra work for the compiler. The toolchain's answer is to avoid repeating work via caching.
 
-The people building Blood have also been clear about the kind of ecosystem they want. Dax (@thdxr) put it like this:
+The people building Blood (the folks at Anomaly
+) have also been clear about the kind of ecosystem they want. Dax (@thdxr) put it like this:
 
 > to spell this out clearly, we are going to do everything for blood. everything you need will have a first party option
 >
@@ -25,21 +26,31 @@ The people building Blood have also been clear about the kind of ecosystem they 
 >
 > — [dax (@thdxr), 26 December 2026](https://x.com/thdxr/status/2136891712886972585)
 
-That puts Blood closer to .NET than to Rust. With .NET, Microsoft ships the base class library, ASP.NET Core, Entity Framework Core and the tooling around them, so there's usually a first-party answer to "what do I use for this?". Rust keeps its standard library small on purpose and leaves async runtimes, web frameworks and serialisation to community crates on crates.io, such as Tokio, Axum and Serde. Blood is almost the opposite of Clojure, whose community prefers small, independent libraries that you compose yourself, in the spirit of the Unix philosophy. Both approaches are reasonable. Blood's bet is that owning the whole stack lets the toolchain know enough to do things a loose collection of libraries can't. The caching in the next section and the capability model later on both depend on that kind of control.
+With .NET, Microsoft ships the base class library, ASP.NET Core, Entity Framework Core and the tooling around them, so there's usually a first-party answer to "what do I use for this?". Rust keeps its standard library small on purpose and leaves async runtimes, web frameworks and serialisation to community crates on crates.io, such as Tokio, Axum and Serde. Blood is almost the opposite of Clojure, whose community prefers small, independent libraries that you compose yourself, in the spirit of the Unix philosophy. I suppose the bet is that owning the whole stack lets the toolchain know enough to do things a loose collection of libraries can't and that AI makes the size of project they are undertaking possible. Before AI only a large company like Microsoft could even consider building the amount of ecosystem required themselves and even then they ended up purchasing in things like Nuget and Xamarin from the community where as I assume Anomaly would just make thier own versions with AI agents.
 
-The two languages I use most are Rust and C#, so I'll compare each feature with them as I go. The Blood snippets come from the game, trimmed for length, unless I say otherwise. Where the game doesn't use a feature yet, I've taken the example from Blood's language reference or its bundled examples, and said so. The game is a private project, so I'm quoting it inline rather than linking to it. Blood is changing almost daily and has no backwards compatibility before 1.0, so treat the syntax as a snapshot of toolchain `0.0.26`.
+The two languages I use most at the moment are Rust and C#, so I'll compare each feature with them in the post. The Blood snippets come from the game, trimmed for length, unless I say otherwise. Where the game doesn't use a feature yet, I've taken the example from Blood's language reference or its bundled examples, and said so. Blood is changing almost daily and has no backwards compatibility before 1.0, so treat the syntax as a snapshot of toolchain `0.0.26`.
 
 The game has a deterministic integer simulation (`game.sim`), a binary wire protocol (`game.protocol`), a WebAssembly client module and a native server (`game.gateway`) that talks to Postgres. The same simulation and protocol source compiles into both the browser and the server.
 
 ### Only re-checking and re-testing what changed
 
-All that checking has to be paid for somewhere. Blood doesn't make the checks cheaper. It tries not to repeat them: the toolchain keeps a record of what it has already checked and tested, and after an edit it redoes only the work that edit could affect. I start with this because it shapes everything else: it's why I can afford the features in the rest of the post.
+Blood can't magically make the checks it does cheap. It tries not to repeat them: the toolchain keeps a record of what it has already checked and tested, and after an edit it redoes only the work that edit could affect.
 
 #### The compiler and the store
 
 Blood is store-backed. Instead of starting from the files each time, `blood` keeps a store, by default in your user cache directory (`--db DIR` or `$BLOOD_DB` moves it). Edits you make on disk are synced into it, and it keeps the verdicts from earlier `check` and `test` runs. `check`, `test` and `build` never rewrite your source: files stay byte-for-byte as you left them. There's a `blood cache prune --max-gb N` to stop the store growing without limit.
 
 The reference stays quiet on most of the details. It doesn't say how fine-grained invalidation is, though there are hints: runtime traps name the function by hash (`#<fn hash>`), and the advice on splitting big tests talks about keeping "per-function compile, lint, and test work smaller". It also doesn't describe how code generation is cached. So I'll describe what the tools promise, not how they work inside.
+
+All of this reminds me of *The Mess We're In* by the late Joe Armstrong, which I heard him give in person at a functional programming conference in London. It's a great talk. This recording is from Strange Loop:
+
+<div class="video-embed" style="position: relative; aspect-ratio: 16 / 9; margin-block: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-muted); overflow: hidden;">
+<iframe src="https://www.youtube-nocookie.com/embed/lKXe3HUG2l4" title="The Mess We're In, by Joe Armstrong (Strange Loop)" loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="position: absolute; inset: 0; width: 100%; height: 100%; border: 0;"></iframe>
+</div>
+
+[Watch *The Mess We're In* on YouTube](https://www.youtube.com/watch?v=lKXe3HUG2l4)
+
+One of the things he proposes is identifying functions by a hash of their content, so we stop re-implementing and re-storing code that already exists in many places. I do wonder whether Blood could go that far: if two applications written in Blood contained the same function, you wouldn't need two copies of it on your disk. Sadly, I think there would be a lot of security questions to work out first, such as proving that a shared, hashed artefact really is what it claims to be, and keeping each application's capability grants intact. And that isn't what Blood's store is for. As far as the reference says, it's a compile-time cache that saves you recompiling the whole thing every time, not a runtime mechanism for sharing code between applications. Blood only opens a store from inside a project, and the reference doesn't say whether two projects ever share compiled functions. The closest thing is the standard library: the toolchain ships it precompiled, as a `std-store` that sits next to the `blood` binary.
 
 #### The test runner
 
