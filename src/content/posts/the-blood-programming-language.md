@@ -8,8 +8,8 @@ tags: ['Blood', 'Rust', 'C#', 'Programming Languages', 'Testing']
 categories: ['Software Development']
 
 image:
-    url: '/images/abstract-hero-05.svg'
-    alt: 'abstract geometric gradient artwork'
+    url: '/images/blood-hero.svg'
+    alt: 'abstract crimson and maroon gradient artwork with a stylised blood droplet at its centre'
 
 ---
 
