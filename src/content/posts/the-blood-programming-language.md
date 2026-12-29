@@ -15,8 +15,7 @@ image:
 
 I have been building a small browser-based multiplayer platformer in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language. What makes Blood interesting to me is that it **prioritises correctness and testability which makes sense but my fear has always been that this must impact compile time**. Integer overflow is checked in every build mode, including release. Effects are typed: every function declares the outside-world services it uses and the failures it can raise, and a test can swap in different handlers. A package has to say which capabilities, like the network or the file system, it and each of its dependencies may use. Tests sit next to the code as first-class syntax, and verification is built in, through refinement types, `requires` and `ensures` contracts, allocation budgets and a fuzzing test runner. All of that is extra work for the compiler. The toolchain's answer is to avoid repeating work via caching.
 
-The people building Blood (the folks at Anomaly
-) have also been clear about the kind of ecosystem they want. Dax (@thdxr) put it like this:
+The people building Blood (the folks at Anomaly) have also been clear about the kind of ecosystem they want. Dax (@thdxr) put it like this:
 
 > to spell this out clearly, we are going to do everything for blood. everything you need will have a first party option
 >
@@ -26,7 +25,7 @@ The people building Blood (the folks at Anomaly
 >
 > — [dax (@thdxr), 26 December 2026](https://x.com/thdxr/status/2136891712886972585)
 
-With .NET, Microsoft ships the base class library, ASP.NET Core, Entity Framework Core and the tooling around them, so there's usually a first-party answer to "what do I use for this?". Rust keeps its standard library small on purpose and leaves async runtimes, web frameworks and serialisation to community crates on crates.io, such as Tokio, Axum and Serde. Blood is almost the opposite of Clojure, whose community prefers small, independent libraries that you compose yourself, in the spirit of the Unix philosophy. I suppose the bet is that owning the whole stack lets the toolchain know enough to do things a loose collection of libraries can't and that AI makes the size of project they are undertaking possible. Before AI only a large company like Microsoft could even consider building the amount of ecosystem required themselves and even then they ended up purchasing in things like Nuget and Xamarin from the community where as I assume Anomaly would just make thier own versions with AI agents.
+With .NET, Microsoft ships the base class library, ASP.NET Core, Entity Framework Core and the tooling around them, so there's usually a first-party answer to "what do I use for this?". Rust keeps its standard library small on purpose and leaves async runtimes, web frameworks and serialisation to community crates on crates.io, such as Tokio, Axum and Serde. Blood is almost the opposite of Clojure, whose community prefers small, independent libraries that you compose yourself, in the spirit of the Unix philosophy. I suppose the bet is that owning the whole stack lets the toolchain know enough to do things a loose collection of libraries can't and that AI makes the size of project they are undertaking possible. Before AI only a large company like Microsoft could even consider building the amount of ecosystem required themselves and even then they ended up purchasing in things like NuGet and Xamarin from the community where as I assume Anomaly would just make their own versions with AI agents.
 
 The two languages I use most at the moment are Rust and C#, so I'll compare each feature with them in the post. The Blood snippets come from the game, trimmed for length, unless I say otherwise. Where the game doesn't use a feature yet, I've taken the example from Blood's language reference or its bundled examples, and said so. Blood is changing almost daily and has no backwards compatibility before 1.0, so treat the syntax as a snapshot of toolchain `0.0.26`.
 
@@ -64,9 +63,9 @@ The inner loop I have been using is just `blood test`, which checks only the sel
 
 #### What this means for CI
 
-The game's design docs make `check`, `lint` and `test` across the whole workspace the gate for every change. That stays reasonable only because tests whose results can't have changed are skipped. My local script keeps the store in a persistent Docker volume named after the toolchain version, so it survives between runs because I an building in containers.
+The game's design docs make `check`, `lint` and `test` across the whole workspace the gate for every change. That stays reasonable only because tests whose results can't have changed are skipped. My local script keeps the store in a persistent Docker volume named after the toolchain version, so it survives between runs because I am building in containers.
 
-Restoring the cache directory with your CI provider's cache step will be important in hosted CI situations like GitHub Action.
+Restoring the cache directory with your CI provider's cache step will be important in hosted CI situations like GitHub Actions.
 
 #### A worked example from the game
 
@@ -398,7 +397,7 @@ test "every truncation of a snapshot is malformed, never a trap" {
 
 A combinatorial test runs every combination of several input sets. That's the cross-product, so a few short lists of edge values become hundreds of cases. I couldn't find a dedicated parameterised or matrix test syntax in Blood. A `test` is a block, so a cross-product is just nested `for` loops over `Vec` literals inside one test.
 
-The game doesn't have a true cross-product test yet; its closest is a loot test (shown in the verification section below) that loops over two orders. So I wrote this one for the post against the game's real protocol code, using only syntax the game's tests already use. It sends one enemy record through the real snapshot encoder and decoder for every combination of kind, state, facing, position and health:
+The game doesn't have a true cross-product test yet; its closest is a loot test that loops over two orders. So I wrote this one for the post against the game's real protocol code, using only syntax the game's tests already use. It sends one enemy record through the real snapshot encoder and decoder for every combination of kind, state, facing, position and health:
 
 ```blood
 test "every enemy record survives transport at the edges of its fields" {
@@ -517,7 +516,7 @@ pub fn Progression.take_damage(mut p: Progression, damage: u8) -> bool {
 
 **Rust** is the obvious comparison: `&`, `&mut` and moves, with the same call-site `&mut s`. Blood's `let` is mutable by default, and in the game code I haven't had to write a lifetime annotation. I can't yet say whether that's because Blood's model is simpler or because my game hasn't hit the cases where Rust would need them. Rust's borrow checker is far more battle-tested.
 
-**C#** has a garbage collector, `ref`/`in`/`out` parameters and value-type `struct`s, but no ownership checking. That's far less to think about day to day. For a game server's tick loop, though, I like knowing there will be no GC pauses. I don't know if languages like Blood and Rust are going to become popular for building web products where languages like C, Go and TypeScript are popular but at this moment in time it is looking more likely.
+**C#** has a garbage collector, `ref`/`in`/`out` parameters and value-type `struct`s, but no ownership checking. That's far less to think about day to day. For a game server's tick loop, though, I like knowing there will be no GC pauses. I don't know if languages like Blood and Rust are going to become popular for building web products where languages like C#, Go and TypeScript are popular but at this moment in time it is looking more likely.
 
 ### Enums, pattern matching and `is`
 
@@ -543,7 +542,7 @@ The leading dot (`.Some`, `.Duck`) means the enum is inferred from the expected 
 
 **Rust** has the same three forms: `let Some(at) = ... else { return };`, `if let Some(at) = ...`, and `match`. Coming from Rust, this part of Blood felt familiar straight away.
 
-**C#** has come a long way with switch expressions and `is` patterns (`if (layers.Find(key) is int at)`). C# 15 added`union` types and closed hierarchies with exhaustive matching, which closes much of the gap. Beforethen, I've modelled these with records and an abstract base class, and accepted a default arm the compiler insists on.
+**C#** has come a long way with switch expressions and `is` patterns (`if (layers.Find(key) is int at)`). C# 15 added `union` types and closed hierarchies with exhaustive matching, which closes much of the gap. Before then, I've modelled these with records and an abstract base class, and accepted a default arm the compiler insists on.
 
 ### Derives
 
@@ -634,7 +633,7 @@ impl Percent {
 
 Unlike Blood's `where`, the compiler can't prove anything about it. Rust's verification lives in external tools, and some go further than Blood. Kani is a bounded model checker that proves properties of real Rust code. Prusti and Creusot are deductive verifiers with their own pre- and postcondition attributes. `proptest` and `quickcheck` do property testing, and `cargo fuzz` runs libFuzzer. Allocation budgets need a counting global allocator or a crate such as `dhat`. All of these are separate tools, so you have to choose them, configure them and keep them working.
 
-**C#** had Code Contracts (`Contract.Requires`, `Contract.Ensures` and `Contract.Invariant`) with a static checker. Its tooling was never brought to .NET Core, so on modern .NET those calls do nothing unless you add your own rewriter. Today you write guard clauses with `ArgumentOutOfRangeException` helpers such as `ThrowIfGreaterThan(n, 100)`, plus `Debug.Assert`. The strongest built-in analysis is nullable reference types: flow analysis that warns you about possible `null`s. It's useful, but it only produces warnings and doesn't prove anything. For property testing and fuzzing there are FsCheck, CsCheck and SharpFuzz, all third-party. It feels like C# is behind on this despite historically being ahead with code contracts. I remember trying to convince colleagues to use code contracts in the past and people felt at the time like it was too much high effort for the reward despite me feeling otherwise. In a way, I'm glad I didn't litter my code bases with code contracts since it didn't last. There's an area here where Microsoft and the.NET ecosystem feels very behind what Blood can do.
+**C#** had Code Contracts (`Contract.Requires`, `Contract.Ensures` and `Contract.Invariant`) with a static checker. Its tooling was never brought to .NET Core, so on modern .NET those calls do nothing unless you add your own rewriter. Today you write guard clauses with `ArgumentOutOfRangeException` helpers such as `ThrowIfGreaterThan(n, 100)`, plus `Debug.Assert`. The strongest built-in analysis is nullable reference types: flow analysis that warns you about possible `null`s. It's useful, but it only produces warnings and doesn't prove anything. For property testing and fuzzing there are FsCheck, CsCheck and SharpFuzz, all third-party. It feels like C# is behind on this despite historically being ahead with code contracts. I remember trying to convince colleagues to use code contracts in the past and people felt at the time like it was too much high effort for the reward despite me feeling otherwise. In a way, I'm glad I didn't litter my code bases with code contracts since it didn't last. There's an area here where Microsoft and the .NET ecosystem feels very behind what Blood can do.
 
 Although, Blood's contracts are runtime checks, not proofs, and its model checking is a library. The difference is that the contracts are part of the language, and fuzzing, replay and budgets are built into `blood test`, so I don't need any extra tools to start.
 
