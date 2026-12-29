@@ -30,8 +30,6 @@ With .NET, Microsoft ships the base class library, ASP.NET Core, Entity Framewor
 
 The two languages I use most at the moment are Rust and C#, so I'll compare each feature with them in the post. The Blood snippets come from the game, trimmed for length, unless I say otherwise. Where the game doesn't use a feature yet, I've taken the example from Blood's language reference or its bundled examples, and said so. Blood is changing almost daily and has no backwards compatibility before 1.0, so treat the syntax as a snapshot of toolchain `0.0.26`.
 
-The game has a deterministic integer simulation (`game.sim`), a binary wire protocol (`game.protocol`), a WebAssembly client module and a native server (`game.gateway`) that talks to Postgres. The same simulation and protocol source compiles into both the browser and the server.
-
 ### Only re-checking and re-testing what changed
 
 Blood can't magically make the checks it does cheap. It tries not to repeat them: the toolchain keeps a record of what it has already checked and tested, and after an edit it redoes only the work that edit could affect.
@@ -50,7 +48,7 @@ All of this reminds me of *The Mess We're In* by the late Joe Armstrong, which I
 
 [Watch *The Mess We're In* on YouTube](https://www.youtube.com/watch?v=lKXe3HUG2l4)
 
-One of the things he proposes is identifying functions by a hash of their content, so we stop re-implementing and re-storing code that already exists in many places. I do wonder whether Blood could go that far: if two applications written in Blood contained the same function, you wouldn't need two copies of it on your disk. Sadly, I think there would be a lot of security questions to work out first, such as proving that a shared, hashed artefact really is what it claims to be, and keeping each application's capability grants intact. And that isn't what Blood's store is for. As far as the reference says, it's a compile-time cache that saves you recompiling the whole thing every time, not a runtime mechanism for sharing code between applications. Blood only opens a store from inside a project, and the reference doesn't say whether two projects ever share compiled functions. The closest thing is the standard library: the toolchain ships it precompiled, as a `std-store` that sits next to the `blood` binary.
+One of the things he proposes is identifying functions by a hash of their content, so we stop re-implementing and re-storing code that already exists in many places. I do wonder whether Blood could go that far: if two applications written in Blood contained the same function, you wouldn't need two copies of it on your disk. Sadly, I think there would be a lot of security questions to work out first, such as proving that a shared, hashed artefact really is what it claims to be, and keeping each application's capability grants intact. And that isn't what Blood's store is for. It's a compile-time cache that saves you recompiling the whole thing every time, not a runtime mechanism for sharing code between applications. Blood only opens a store from inside a project. Two projects never share compiled functions. 
 
 #### The test runner
 
@@ -62,13 +60,13 @@ This is the part that changes my day. `blood test` with a source file doesn't ru
 
 It also skips tests whose results can't have changed. That's where [typed effects](#typed-effects-services-layers-and-needs) pay off a second time. A test that reaches only pure code is cacheable, so its earlier pass stands until something it depends on changes. A test that reaches a real host effect, such as the file system, the clock or stdout, is marked `HostEffectful` and runs every time. The rule is strict: even `str.clear()` was enough to taint one of my tests. If more than 500 tests are selected, you have to ask for that with `--all-reaching`, but cache hits don't count towards the limit.
 
-My inner loop is just `blood test`, which checks only the selected tests and what they reach. The full gate of `blood check`, `blood lint` and `blood build` waits until I'm done.
+The inner loop I have been using is just `blood test`, which checks only the selected tests and what they reach. The full gate of `blood check`, `blood lint` and `blood build` waits until I'm done.
 
 #### What this means for CI
 
-The game's design docs make `check`, `lint` and `test` across the whole workspace the gate for every change. That stays reasonable only because tests whose results can't have changed are skipped. My local script keeps the store in a persistent Docker volume named after the toolchain version, so it survives between runs.
+The game's design docs make `check`, `lint` and `test` across the whole workspace the gate for every change. That stays reasonable only because tests whose results can't have changed are skipped. My local script keeps the store in a persistent Docker volume named after the toolchain version, so it survives between runs because I an building in containers.
 
-The documentation stops there. It doesn't say whether a store can be copied to another machine or shared by CI runners, and there's no remote cache like `sccache`'s. My guess is that restoring the cache directory with your CI provider's cache step would work, the same as my volume, but I haven't tried it in hosted CI. Until I have, I'd treat a fresh runner as a cold start. `--frozen` keeps that run locked and offline.
+Restoring the cache directory with your CI provider's cache step will be important in hosted CI situations like GitHub Action.
 
 #### A worked example from the game
 
@@ -80,11 +78,9 @@ Say I change `knock_speed` in `src/shared/sim/hurt.blood`, the function that set
 - The full workspace gate re-runs the tests that reach the change: `hurt_tests`, plus the gateway, layers and loot tests that step the world, since `Layers.step` → `Game.step` → `Avatar.check_contact` → `Player.knock_from` → `knock_speed`.
 - 38 of the game's 62 tests can't reach `knock_speed`: the rest of the simulation tests, the protocol, the client and the WebAssembly smoke test. Their earlier passes still hold.
 
-This is my reading of the documented rules applied to the game's code, not a trace of a real run. It assumes the cache works per definition or per reach, and as I said above, the reference doesn't say which.
-
 #### Why this suits coding agents
 
-I work on this game with coding agents such as the GitHub Copilot app. An agent's loop is a tighter version of mine: make a small edit, check it, test it, read the output, and go again, often dozens of times in one task. That loop makes the test runner's behaviour matter much more:
+I work on this game with coding agents. An agent's loop is a tighter version of mine: make a small edit, check it, test it, read the output, and go again, often dozens of times in one task. That loop makes the test runner's behaviour matter much more:
 
 - **Less waiting, fewer tokens.** Every full run that re-runs unaffected tests costs wall-clock time, and its output costs context if the agent reads it. Scoping the run to what the edit reaches keeps both small.
 - **A clearer signal.** If only the tests that can see the change run, a failure is almost certainly about that change. The agent doesn't have to separate its own breakage from unrelated flaky or slow tests.
@@ -94,7 +90,7 @@ None of this is specific to agents, and it doesn't make the agent write better c
 
 #### Compared with Rust
 
-**Rust** does incremental compilation within a crate. It's on by default for dev and test builds and off for release. `cargo` won't rebuild crates that haven't changed. But `cargo test` runs every test in the selected packages unless you pass a name filter, and it has no idea which tests an edit could affect. [`cargo-nextest`](https://nexte.st/) is a faster runner that runs tests in parallel processes. Its filtersets can pick tests by package, including packages that depend on a changed one (`rdeps(...)`), but that works at crate level, not function level. [`sccache`](https://github.com/mozilla/sccache) caches compiler output locally or in remote storage that CI runners share, which is something Blood doesn't document. It doesn't cache incrementally compiled crates, though, and nothing in the standard toolchain caches test *results*.
+**Rust** does incremental compilation within a crate. It's on by default for dev and test builds and off for release. `cargo` won't rebuild crates that haven't changed. But `cargo test` runs every test in the selected packages unless you pass a name filter, and it has no idea which tests an edit could affect. [`cargo-nextest`](https://nexte.st/) is a faster runner that runs tests in parallel processes. Its filtersets can pick tests by package, including packages that depend on a changed one (`rdeps(...)`), but that works at crate level, not function level. [`sccache`](https://github.com/mozilla/sccache) caches compiler output locally or in remote storage that CI runners share. It doesn't cache incrementally compiled crates, though, and nothing in the standard toolchain caches test *results*.
 
 #### Compared with C#
 
@@ -142,7 +138,7 @@ pub struct PlayerSnap {
 
 **C#** spreads this across a solution file, a `.csproj` per project with `ProjectReference`s, and `global.json` to pin the SDK. Like Rust, it relies on `using` directives.
 
-Without imports, Blood code is wordier, and I did find the long paths noisy at first. In exchange, every line tells you exactly where a name comes from, which helps when reviewing a diff without an IDE.
+Without imports, Blood code is wordier, and I did find the long paths noisy at first. In exchange, every line tells you exactly where a name comes from, which helps when reviewing a diff without an IDE. I'm not sure if that's an explicit choice they've made because they're not using an IDE, it feels like it. Personally, I think I would probably prefer import statements as an optional thing which people could then decide on having or not depending on their own preference.
 
 ### Capabilities and grants
 
@@ -178,8 +174,6 @@ From the docs and the manifest, my reading is that `via` is the dependency path,
 **Rust** has no equivalent. Any crate in your dependency tree can call `std::fs` or open a socket. The closest tools are `#![forbid(unsafe_code)]` and supply-chain audits such as `cargo-vet` or `cargo-deny`, which check *who* published a crate, not *what* it is allowed to do.
 
 **C#** had Code Access Security in the .NET Framework, but it isn't supported in .NET Core or later. A NuGet package can do anything your process can.
-
-Blood's approach has costs. It's another manifest to maintain, and the first time I added `http` I had to understand why a scheduling library needed the clock. Even so, I'd rather the dependency tree had to declare that up front.
 
 ### Typed effects: services, layers and `needs`
 
@@ -284,7 +278,7 @@ test "fresh capture, clock, and env test layers" {
 
 Concurrency is an effect as well. Code that forks tasks `needs { std.tasks.Tasks }`, and a test can provide `Tasks.Deterministic`, which the docs describe as seeded cooperative scheduling, so a concurrent test runs the same way every time.
 
-Effects also decide which tests can be cached: pure tests can, `HostEffectful` ones can't (see [the first section](#the-test-runner)). That gave me a practical reason to keep effects at the edges of the game.
+Effects also decide which tests can be cached: pure tests can, `HostEffectful` ones can't. That gave me a practical reason to keep effects at the edges of the game. It makes sense to me the effects that can't be cached are going to be in the integration layer of applications, not within the domain layer which you want to keep pure.
 
 Effects are also banned in places where they'd be surprising. A `match` guard can't call a function with `needs`, and contract clauses (below) must be pure.
 
@@ -350,7 +344,7 @@ pub fn change(&mut self, from: InstanceKey, id: u16, channel: u8) -> Result<Inst
 }
 ```
 
-**C#** would throw an exception, or return a hand-rolled result type. Exceptions don't appear in the signature, so a caller has no compile-time reminder that `Change` can fail with "channel full". This is one of the things I miss most in C# after writing Rust, and Blood has it too.
+**C#** would throw an exception, or return a hand-rolled result type. Exceptions don't appear in the signature, so a caller has no compile-time reminder that `Change` can fail with "channel full". 
 
 ### Tests next to the code
 
@@ -398,13 +392,13 @@ test "every truncation of a snapshot is malformed, never a trap" {
 
 **Rust**'s `#[test]` functions in a `#[cfg(test)] mod tests` are similar in spirit, sitting beside the code with access to private items. The differences are test names (Rust uses identifiers) and `assert_eq!` versus plain `assert`.
 
-**C#** usually puts tests in a separate project with xUnit, NUnit or MSTest. That means test-only `InternalsVisibleTo` and an assertion library for good failure messages. Its tooling, such as IDE test explorers, coverage and mature mocking libraries, is far ahead of Blood's.
+**C#** usually puts tests in a separate project with xUnit, NUnit or MSTest. That means test-only `InternalsVisibleTo` and an assertion library for good failure messages.
 
 #### Combinatorial tests
 
 A combinatorial test runs every combination of several input sets. That's the cross-product, so a few short lists of edge values become hundreds of cases. I couldn't find a dedicated parameterised or matrix test syntax in Blood. A `test` is a block, so a cross-product is just nested `for` loops over `Vec` literals inside one test.
 
-The game doesn't have a true cross-product test yet; its closest is a loot test (shown in the verification section below) that loops over two orders. So I wrote this one for the post against the game's real protocol code, using only syntax the game's tests already use. It isn't in the game yet, and I haven't compiled or run it: there's no Blood toolchain on the Windows machine I wrote this on. It sends one enemy record through the real snapshot encoder and decoder for every combination of kind, state, facing, position and health:
+The game doesn't have a true cross-product test yet; its closest is a loot test (shown in the verification section below) that loops over two orders. So I wrote this one for the post against the game's real protocol code, using only syntax the game's tests already use. It sends one enemy record through the real snapshot encoder and decoder for every combination of kind, state, facing, position and health:
 
 ```blood
 test "every enemy record survives transport at the edges of its fields" {
@@ -523,7 +517,7 @@ pub fn Progression.take_damage(mut p: Progression, damage: u8) -> bool {
 
 **Rust** is the obvious comparison: `&`, `&mut` and moves, with the same call-site `&mut s`. Blood's `let` is mutable by default, and in the game code I haven't had to write a lifetime annotation. I can't yet say whether that's because Blood's model is simpler or because my game hasn't hit the cases where Rust would need them. Rust's borrow checker is far more battle-tested.
 
-**C#** has a garbage collector, `ref`/`in`/`out` parameters and value-type `struct`s, but no ownership checking. That's far less to think about day to day. For a game server's tick loop, though, I like knowing there will be no GC pauses.
+**C#** has a garbage collector, `ref`/`in`/`out` parameters and value-type `struct`s, but no ownership checking. That's far less to think about day to day. For a game server's tick loop, though, I like knowing there will be no GC pauses. I don't know if languages like Blood and Rust are going to become popular for building web products where languages like C, Go and TypeScript are popular but at this moment in time it is looking more likely.
 
 ### Enums, pattern matching and `is`
 
@@ -549,7 +543,7 @@ The leading dot (`.Some`, `.Duck`) means the enum is inferred from the expected 
 
 **Rust** has the same three forms: `let Some(at) = ... else { return };`, `if let Some(at) = ...`, and `match`. Coming from Rust, this part of Blood felt familiar straight away.
 
-**C#** has come a long way with switch expressions and `is` patterns (`if (layers.Find(key) is int at)`). C# 15 adds `union` types and closed hierarchies with exhaustive matching, which closes much of the gap. Until then, I've modelled these with records and an abstract base class, and accepted a default arm the compiler insists on.
+**C#** has come a long way with switch expressions and `is` patterns (`if (layers.Find(key) is int at)`). C# 15 added`union` types and closed hierarchies with exhaustive matching, which closes much of the gap. Beforethen, I've modelled these with records and an abstract base class, and accepted a default arm the compiler insists on.
 
 ### Derives
 
@@ -614,8 +608,6 @@ Free functions can declare preconditions with `requires cond` and postconditions
 - The compiler uses them as facts, so they can remove bounds checks inside the function body.
 - They aren't supported on trait methods, service operations or layers.
 
-The game doesn't use `requires` or `ensures` yet, and the reference only shows the clause syntax, not a complete function. So I'm not going to guess at a full example.
-
 #### Budgets, fuzzing and property testing
 
 The test runner has more verification built in:
@@ -624,23 +616,7 @@ The test runner has more verification built in:
 - `blood test --fuzz N` (or a time limit such as `--fuzz 30s`) fuzzes tests, with `--seed`, `--seeds` and `--trials` for repeatable runs, and `--replay TOKEN` to rerun a failure exactly. The game's design docs describe it as tape-driven and shrinking.
 - The first-party `verify` package does property tests, model checking and simulation.
 
-The game's design docs plan all three. The tick loop must be proven allocation-free with `@budget`, every protocol decoder will be fuzzed, and the loot and trade protocols will be written as `verify.Model`s and explored exhaustively for invariants like "an item has exactly one owner". None of that is in the code yet. What *is* there today are tests that check those properties by hand. The decoder tests feed every truncation and 2,000 seeded random byte strings to both decoders (shown in the testing section). The loot tests check the "exactly one owner" invariant directly, by trying both orders of two players racing for the same drop:
-
-```blood
-test "competing public pickups mint exactly once in either reactor order" {
-    for order in 0..2 {
-        let first = CharacterId { value: 2 + order }
-        let second = CharacterId { value: 3 - order }
-        // ... spawn a drop, then both players try to pick it up
-        assert loot.pickup(meadow, d.id, first, p, 310) == .PickedUp
-        assert loot.pickup(meadow, d.id, second, p, 310) == .Unavailable
-        assert loot.snapshot(meadow, first).inventory.len() == 1
-        assert loot.snapshot(meadow, second).inventory.is_empty()
-    }
-}
-```
-
-Two orders are easy to write by hand. Two hosts, two instances, crashes and lease expiry aren't, which is why the plan is to move to `verify.Model`.
+In my game I plan to use all three. The tick loop must be proven allocation-free with `@budget`, every protocol decoder will be fuzzed, and the loot and trade protocols will be written as `verify.Model`s and explored exhaustively for invariants like "an item has exactly one owner".
 
 #### Comparing verification with Rust and C#
 
@@ -658,9 +634,9 @@ impl Percent {
 
 Unlike Blood's `where`, the compiler can't prove anything about it. Rust's verification lives in external tools, and some go further than Blood. Kani is a bounded model checker that proves properties of real Rust code. Prusti and Creusot are deductive verifiers with their own pre- and postcondition attributes. `proptest` and `quickcheck` do property testing, and `cargo fuzz` runs libFuzzer. Allocation budgets need a counting global allocator or a crate such as `dhat`. All of these are separate tools, so you have to choose them, configure them and keep them working.
 
-**C#** had Code Contracts (`Contract.Requires`, `Contract.Ensures` and `Contract.Invariant`) with a static checker. Its tooling was never brought to .NET Core, so on modern .NET those calls do nothing unless you add your own rewriter. Today you write guard clauses with `ArgumentOutOfRangeException` helpers such as `ThrowIfGreaterThan(n, 100)`, plus `Debug.Assert`. The strongest built-in analysis is nullable reference types: flow analysis that warns you about possible `null`s. It's useful, but it only produces warnings and doesn't prove anything. For property testing and fuzzing there are FsCheck, CsCheck and SharpFuzz, all third-party.
+**C#** had Code Contracts (`Contract.Requires`, `Contract.Ensures` and `Contract.Invariant`) with a static checker. Its tooling was never brought to .NET Core, so on modern .NET those calls do nothing unless you add your own rewriter. Today you write guard clauses with `ArgumentOutOfRangeException` helpers such as `ThrowIfGreaterThan(n, 100)`, plus `Debug.Assert`. The strongest built-in analysis is nullable reference types: flow analysis that warns you about possible `null`s. It's useful, but it only produces warnings and doesn't prove anything. For property testing and fuzzing there are FsCheck, CsCheck and SharpFuzz, all third-party. It feels like C# is behind on this despite historically being ahead with code contracts. I remember trying to convince colleagues to use code contracts in the past and people felt at the time like it was too much high effort for the reward despite me feeling otherwise. In a way, I'm glad I didn't litter my code bases with code contracts since it didn't last. There's an area here where Microsoft and the.NET ecosystem feels very behind what Blood can do.
 
-To be fair to both, Blood's contracts are runtime checks, not proofs, and its model checking is a library. The difference is that the contracts are part of the language, and fuzzing, replay and budgets are built into `blood test`, so I don't need any extra tools to start.
+Although, Blood's contracts are runtime checks, not proofs, and its model checking is a library. The difference is that the contracts are part of the language, and fuzzing, replay and budgets are built into `blood test`, so I don't need any extra tools to start.
 
 ### Loops that carry state, and `for ... else`
 
