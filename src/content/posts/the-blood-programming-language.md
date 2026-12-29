@@ -748,13 +748,10 @@ assert from_slots(s) == p && p.y == 415 * game.sim.FP
 
 **C#** can run in the browser through Blazor WebAssembly and `[JSExport]`, but that ships the .NET runtime, so the download is much bigger. It's a better fit for whole applications than for a small prediction module.
 
-### The trade-offs
+### Summary
 
-Blood isn't a free lunch:
+What fascinates me is that AI agents are making people consider language features like these at all.
 
-- **It's pre-alpha.** Syntax changes between releases, and some of the crypto and TLS packages are explicitly unaudited. I pin the toolchain and upgrade on purpose.
-- **Windows support is experimental**, so I build and test in Linux containers.
-- **The checks have a cost.** Overflow checks in release, enforced service and capability rows, and fail-closed privacy rules all give the compiler more work and give you more to write. The toolchain's answer is [re-checking and re-testing only what changed](#only-re-checking-and-re-testing-what-changed), not fewer checks, and on a fresh CI runner, without a restored store, that doesn't help yet. If fast cold builds are your top priority, Rust and Blood both make you wait for the checking, and C# will feel quicker.
-- **The ecosystem is small.** Blood ships a surprising number of first-party packages, including `http`, `pg`, JSON and property testing. But you won't find the depth of crates.io or NuGet, or the IDE support of Rust Analyzer or Rider.
+I won't be using Blood for new production work, or for anything I expect to become production later, simply because it's pre-alpha and likely to change a lot.
 
-What keeps me writing Blood for this project is that the language makes the things I already value structural. In C#, I *choose* to inject the clock and write the tests. In Rust, I *choose* to turn on overflow checks. In Blood, the default is the careful option, and the compiler won't let me forget it.
+Other languages are appearing too, such as Anthropic's [Rattle](https://github.com/anthropics/rattle), so who knows which of them will succeed, or whether established languages like C# will improve their toolchains and language features to suit agents working on their projects. Either way, it's fascinating to see how quickly Blood is building an ecosystem, with things like a native UI library, `pkg/ui`, that renders on the GPU. That stands out given how poorly Microsoft has supported its UI frameworks over the last couple of decades, with frameworks coming and going very quickly in .NET. As long as frameworks aren't abandoned overnight, as Web Forms and Silverlight were, agents should be able to keep up with the changes. It'll be interesting to see how quickly companies are willing to iterate.
