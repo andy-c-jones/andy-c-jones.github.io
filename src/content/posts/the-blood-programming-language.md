@@ -13,9 +13,9 @@ image:
 
 ---
 
-I have been building a small browser-based multiplayer platformer in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language. What makes Blood interesting to me is that it **prioritises correctness and testability over compile time**. Integer overflow is checked in every build mode, including release. Every function declares the failures it can raise and the outside-world services it touches. A package has to say which capabilities, like the network or the file system, it and each of its dependencies may use. Tests sit next to the code as first-class syntax. All of that is extra work for the compiler. The toolchain responds by caching what it has already checked and running only the tests a change can affect, rather than by cutting the checks. I haven't benchmarked Blood's compiler against `rustc` or `dotnet build`, so I can't give you numbers. But reading the language reference, it's clear where the trade-off sits.
+I have been building a small browser-based multiplayer platformer in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language. What makes Blood interesting to me is that it **prioritises correctness and testability over compile time**. Integer overflow is checked in every build mode, including release. Effects are typed: every function declares the outside-world services it uses and the failures it can raise, and a test can swap in different handlers. A package has to say which capabilities, like the network or the file system, it and each of its dependencies may use. Tests sit next to the code as first-class syntax, and verification is built in, through refinement types, `requires` and `ensures` contracts, allocation budgets and a fuzzing test runner. All of that is extra work for the compiler. The toolchain responds by caching what it has already checked and running only the tests a change can affect, rather than by cutting the checks. I haven't benchmarked Blood's compiler against `rustc` or `dotnet build`, so I can't give you numbers. But reading the language reference, it's clear where the trade-off sits.
 
-The two languages I use most are Rust and C#, so I'll compare each feature with them as I go. Every Blood snippet below comes from the game, trimmed for length. The game is a private project, so I'm quoting it inline rather than linking to it. Blood is changing almost daily and has no backwards compatibility before 1.0, so treat the syntax as a snapshot of toolchain `0.0.26`.
+The two languages I use most are Rust and C#, so I'll compare each feature with them as I go. The Blood snippets come from the game, trimmed for length, unless I say otherwise. Where the game doesn't use a feature yet, I've taken the example from Blood's language reference or its bundled examples, and said so. The game is a private project, so I'm quoting it inline rather than linking to it. Blood is changing almost daily and has no backwards compatibility before 1.0, so treat the syntax as a snapshot of toolchain `0.0.26`.
 
 The game has a deterministic integer simulation (`game.sim`), a binary wire protocol (`game.protocol`), a WebAssembly client module and a native server (`game.gateway`) that talks to Postgres. The same simulation and protocol source compiles into both the browser and the server.
 
@@ -100,9 +100,17 @@ From the docs and the manifest, my reading is that `via` is the dependency path,
 
 Blood's approach has costs. It's another manifest to maintain, and the first time I added `http` I had to understand why a scheduling library needed the clock. Even so, I'd rather the dependency tree had to declare that up front.
 
-### Services: `needs` and `provide`
+### Typed effects: services, layers and `needs`
 
-Capabilities say what a *package* may use. Services say what a *function* uses. Anything outside the program, such as the clock, environment variables, the network or the database socket, is a service, and a function lists the services it touches in a `needs` clause. Here is the server's account set-up:
+Capabilities say what a *package* may use. Typed effects say what a *function* does. Blood calls its effects **services**, and they have three parts:
+
+- A `service` declares an effect's operations, like an interface.
+- A `layer` implements a service. It's the handler.
+- `provide { ... }` installs layers for a block of code, so every call inside it is handled by those layers.
+
+A function's signature carries two effect rows. `needs { ... }` lists the services it uses, and `fails { ... }` lists the failures it can raise (covered in the next section). The compiler thinks of these as effects: naming something that isn't a service in `needs` is the error `effect_kind_mismatch`.
+
+Anything outside the program is a service, including the clock, environment variables, the network and the database socket. Here is the server's account set-up:
 
 ```blood
 priv fn env_or(name: str, fallback: str) -> str needs { std.sys.Env } {
@@ -118,7 +126,7 @@ priv fn init_accounts(cfg: pg.Config)
 }
 ```
 
-Something has to supply those services. In `main`, `provide { std.sys.Host }` wires in the real operating system:
+Something has to handle those effects. In `main`, `provide { std.sys.Host }` installs the layers that talk to the real operating system:
 
 ```blood
 pub fn main() -> u8 {
@@ -130,7 +138,7 @@ pub fn main() -> u8 {
 }
 ```
 
-You can define your own services too. The game's smallest server declares one with two operations, gives it a `layer` (an implementation), and lets `@derive(http.Api)` generate the HTTP routing:
+You can declare your own effects too. The game's smallest server declares a service with two operations and handles it with a `layer`. `@derive(http.Api)` then generates another layer, `Smoke.Http.App`, that routes HTTP requests to it:
 
 ```blood
 @derive(http.Api)
@@ -155,17 +163,53 @@ pub fn main() fails { std.sys.IoError, http.RouteConflict } {
 }
 ```
 
-The testability payoff is that a test can `provide` a different layer for the same service. The standard library ships deterministic ones, such as a fixed clock and an in-memory file system. The game doesn't use them yet: I've kept the simulation pure so its tests don't need any services. This example is from Blood's language reference, not from the game:
+Layers can also wrap each other. A layer declared as `layer S.Wrap: S needs { S }` overrides some operations and passes the rest to the layer beneath. Within one `provide` block, the compiler puts these in dependency order, so a middleware stack like `provide { S.Live, S.Auth, S.Log }` needs no nesting. That comes from the language reference: the game doesn't wrap any layers yet.
+
+I couldn't find resumable handlers, the kind Koka or OCaml 5 have, where a handler can pause and resume the code that raised the effect. So I'd describe Blood as having typed effect rows with swappable handlers, not full algebraic effects.
+
+#### Effects and testing
+
+The testing payoff is that a test can `provide` a different layer for the same service, and the code under test can't tell. The standard library ships in-memory layers for the host services, including `std.sys.MemFs`, `std.sys.Clock.Test`, `std.sys.Env.Test`, `std.sys.Stdio.Capture` and `std.tasks.Tasks.Deterministic`. Each `provide` block starts with fresh state.
+
+The game doesn't use them yet. So far I've kept the simulation and the server's game logic free of effects, so their tests need no services at all. These two examples are from Blood's own examples, not the game. The first runs a word-count `main` that reads stdin and writes stdout, with both captured in memory:
 
 ```blood
-test "fixed clock starts at zero" {
-    provide { std.sys.Clock.Fixed } {
-        assert std.sys.Clock.now() == 0
+pub fn wc_main() -> u8 needs { std.sys.Stdio } {
+    // reads stdin, writes word counts to stdout
+}
+
+test "wc_main reads stdin and writes counts" {
+    provide { std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("a b a\n")
+        assert wc_main() == 0
+        assert std.sys.Stdio.Capture.stdout_text()? == "a=2\nb=1\n"
     }
 }
 ```
 
-**C#** gets the same testability through constructor injection. You'd take a `TimeProvider` (or your own `IClock` interface), register it with the DI container, and pass a fake in tests:
+The second controls time and the environment directly:
+
+```blood
+test "fresh capture, clock, and env test layers" {
+    provide { std.sys.Stdio.Capture, std.sys.Clock.Test, std.sys.Env.Test } {
+        std.sys.Clock.Test.advance(std.time.nanos(5))
+        assert std.sys.Clock.now() == 5
+        assert std.sys.Env.var("MODE") is .None
+        std.sys.Env.Test.set("MODE", "test")
+        assert (std.sys.Env.var("MODE") ?? "") == "test"
+    }
+}
+```
+
+Concurrency is an effect as well. Code that forks tasks `needs { std.tasks.Tasks }`, and a test can provide `Tasks.Deterministic`, which the docs describe as seeded cooperative scheduling, so a concurrent test runs the same way every time.
+
+The test runner tracks effects too. The reference says a test that reaches only pure code is cached, so it doesn't run again until something it depends on changes. A test that reaches a real host effect can't be cached. That gave me a practical reason to keep effects at the edges of the game.
+
+Effects are also banned in places where they'd be surprising. A `match` guard can't call a function with `needs`, and contract clauses (below) must be pure.
+
+#### Comparing effects with C# and Rust
+
+**C#** has no effect tracking in its type system. The closest things are `async Task`, which tells you a method is asynchronous, and exceptions, which don't appear in signatures at all. For testability, you use dependency injection: take a `TimeProvider` (or your own `IClock` interface), register it with the container, and pass a fake in tests. `FakeTimeProvider` from `Microsoft.Extensions.TimeProvider.Testing` is the clock equivalent of `std.sys.Clock.Test`:
 
 ```csharp
 public sealed class AccountStore(TimeProvider clock, NpgsqlDataSource db)
@@ -174,15 +218,15 @@ public sealed class AccountStore(TimeProvider clock, NpgsqlDataSource db)
 }
 ```
 
-That works well, and `TimeProvider` is now in the base library. But it's a convention. Nothing stops a method from calling `DateTime.UtcNow` or `File.ReadAllText` directly, and the type system won't tell you it did.
+That works well, but it's a convention. Nothing stops a method from calling `DateTime.UtcNow` or `File.ReadAllText` directly, and the compiler won't tell you it did. Only a code review or an analyser will.
 
-**Rust** usually does this with traits and generics (`fn init<C: Clock>(clock: &C)`) or by passing `Arc<dyn Clock>`. It's checked by the compiler, but it's opt-in per dependency and spreads generic parameters through your signatures.
+**Rust** has no general effect system either. `Result` tracks failure, `async` marks asynchronous code, and `unsafe` marks code the compiler can't check, but any function can read a file or the clock without saying so. For testability, you pass a trait (`fn init<C: Clock>(clock: &C)` or `Arc<dyn Clock>`), or use a runtime feature such as `tokio::time::pause()` in tests. It's checked by the compiler once you opt in, but it's opt-in for each dependency, and it spreads generic parameters through your signatures.
 
 In Blood, the compiler enforces it: a function that calls `std.sys.Env.var` without `needs { std.sys.Env }` doesn't compile. The downside is that a function deep in the call stack has to repeat all of its callees' services. You can see that in the long `needs` list on `init_accounts`, and the function that runs the server's socket loop lists nine services.
 
 ### Failures: `fails`, `fail`, `?` and `catch`
 
-A function lists what it can fail with in a `fails` row, and `fail` raises one. When a player switches channels on the server:
+`fails` is the second effect row. A function lists what it can fail with in its `fails` row, and `fail` raises one. When a player switches channels on the server:
 
 ```blood
 @derive(Copy, Eq, Show)
@@ -274,6 +318,91 @@ test "every truncation of a snapshot is malformed, never a trap" {
 **Rust**'s `#[test]` functions in a `#[cfg(test)] mod tests` are similar in spirit, sitting beside the code with access to private items. The differences are test names (Rust uses identifiers), `assert_eq!` versus plain `assert`, and that `cargo test` reruns everything in the crate.
 
 **C#** usually puts tests in a separate project with xUnit, NUnit or MSTest. That means test-only `InternalsVisibleTo`, an assertion library for good failure messages, and `dotnet test` running the whole project unless you filter it. Its tooling, such as IDE test explorers, coverage and mature mocking libraries, is far ahead of Blood's.
+
+#### Combinatorial tests
+
+A combinatorial test runs every combination of several input sets. That's the cross-product, so a few short lists of edge values become hundreds of cases. I couldn't find a dedicated parameterised or matrix test syntax in Blood. A `test` is a block, so a cross-product is just nested `for` loops over `Vec` literals inside one test.
+
+The game doesn't have a true cross-product test yet; its closest is a loot test (shown in the verification section below) that loops over two orders. So I wrote this one for the post against the game's real protocol code, using only syntax the game's tests already use. It isn't in the game yet, and I haven't compiled or run it: there's no Blood toolchain on the Windows machine I wrote this on. It sends one enemy record through the real snapshot encoder and decoder for every combination of kind, state, facing, position and health:
+
+```blood
+test "every enemy record survives transport at the edges of its fields" {
+    let kinds: Vec<game.sim.EnemyKind> = [.Duck, .Snail, .Frog]
+    let states: Vec<game.sim.EnemyState> = [.Roam, .Hurt, .Dead]
+    let facings: Vec<i32> = [-1, 1]
+    let coords: Vec<i32> = [-2147483648, -1, 0, 1, 2147483647]
+    let hps: Vec<i32> = [0, 1, 255]
+    let cases: u32 = 0
+    for kind in kinds {
+        for state in states {
+            for facing in facings {
+                for x in coords {
+                    for y in coords {
+                        for hp in hps {
+                            let d = EnemySnap { kind, x, y, facing, hp, state }
+                            let out = std.bytes.Bytes.new()
+                            encode_snapshot(Snapshot { tick: 1, ack: 0, players: [], enemies: [d], hits: [] }, mut out)
+                            let .Snap(s) = decode_server(out.view_of())? else { assert false; return }
+                            assert s.enemies[0] == d
+                            cases += 1
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert cases == 1350
+}
+```
+
+That's 3 × 3 × 2 × 5 × 5 × 3 = 1,350 cases from 21 values. They hit the edges a hand-picked example would miss:
+
+- **The smallest and largest `i32`, for both `x` and `y`.** The encoder converts signed values to their two's-complement bits with careful arithmetic, because a naive conversion would overflow, and overflow traps in Blood. Pairing the smallest value with the largest checks the conversion in both directions in one record.
+- **Facing.** `-1` goes over the wire as the byte `255`, and the decoder rejects anything other than `1` or `255`.
+- **Every kind and state code**, so a wrong or duplicated wire code fails here.
+- **Health at both ends of the byte.** The encoder clamps health to 0 to 255, so values outside that range are deliberately lossy and aren't in the input set. `255` checks the top of the range.
+
+The final `assert cases == 1350` guards the test itself: if someone deletes a loop or empties a list, the test fails instead of silently checking less. Because `EnemySnap` derives `Eq` and `Show`, a failing `assert` shows the whole record, inputs included. It's still one test with one name, though, not 1,350 separately reported cases, and the deep nesting isn't pretty.
+
+**Rust** gives you the same cross-product with `rstest`, where each `#[values(...)]` parameter is a dimension and every combination becomes its own named test. Here, `encode_enemy` and `decode_enemy` stand in for a Rust version of the codec, as does `Protocol` in the C# example further down:
+
+```rust
+#[rstest]
+fn enemy_round_trips(
+    #[values(EnemyKind::Duck, EnemyKind::Snail, EnemyKind::Frog)] kind: EnemyKind,
+    #[values(EnemyState::Roam, EnemyState::Hurt, EnemyState::Dead)] state: EnemyState,
+    #[values(-1, 1)] facing: i32,
+    #[values(i32::MIN, -1, 0, 1, i32::MAX)] x: i32,
+    #[values(i32::MIN, -1, 0, 1, i32::MAX)] y: i32,
+    #[values(0, 1, 255)] hp: i32,
+) {
+    let d = EnemySnap { kind, x, y, facing, hp, state };
+    assert_eq!(decode_enemy(&encode_enemy(&d)).unwrap(), d);
+}
+```
+
+Without the crate, you'd write the same nested loops as Blood. When the space is too big to enumerate, `proptest` samples it randomly and shrinks any failure to a minimal case.
+
+**C#**'s NUnit has this built in. `[Combinatorial]` is the default when parameters have `[Values]`, and a bare `[Values]` on an enum parameter enumerates every member:
+
+```csharp
+[Test, Combinatorial]
+public void EnemyRoundTrips(
+    [Values] EnemyKind kind,
+    [Values] EnemyState state,
+    [Values(-1, 1)] int facing,
+    [Values(int.MinValue, -1, 0, 1, int.MaxValue)] int x,
+    [Values(int.MinValue, -1, 0, 1, int.MaxValue)] int y,
+    [Values(0, 1, 255)] int hp)
+{
+    var d = new EnemySnap(kind, x, y, facing, hp, state);
+    Assert.That(Protocol.DecodeEnemy(Protocol.EncodeEnemy(d)), Is.EqualTo(d));
+}
+```
+
+xUnit has no combinatorial attribute built in. You'd use a `[Theory]` with `[MemberData]` that builds the cross-product with LINQ, or the community `Xunit.Combinatorial` package.
+
+On this one, Rust and C# are ahead. Both report each combination as a separate test, which makes a failure easier to find, and neither needs the pyramid of loops. Blood's advantage is elsewhere: the test caching and `--seeds`/`--fuzz` described below.
 
 ### Ownership without a garbage collector
 
@@ -373,6 +502,84 @@ To be fair, Blood's narrowing conversions aren't checked. According to the refer
 **Rust** panics on overflow in debug builds but wraps in release unless you set `overflow-checks = true` in your profile. Blood makes the safer choice the default.
 
 **C#** is unchecked by default and wraps silently unless you use `checked` blocks or turn on `CheckForOverflowUnderflow`. In both languages, I've seen release-only bugs that Blood's default would have caught in testing.
+
+### Built-in verification
+
+Blood treats verification as part of the language and toolchain, not as an add-on. Here is what it provides, and what the game actually uses.
+
+#### Refinement types with `where`
+
+A `type` can carry a rule. This example is from the language reference, not the game:
+
+```blood
+type Percent = u64 where self <= 100
+```
+
+For a literal, or a value already checked on the path to it (inside `if n <= 100 { ... }`), the checker proves the rule at compile time. When it can't, it won't guess: you have to write `Percent(n)`, which traps if the rule is broken, or `Percent.check(n)`, which returns an `Option`. The game doesn't use refinement types yet. Hit points, combo counts and the invulnerability timer are all good candidates. Today the client clamps them by hand when it reads them back from JavaScript:
+
+```blood
+combo: game.sim.clamp_i32(s[7], 0, 3),
+atk_t: game.sim.clamp_i32(s[8], 0, 64),
+hurt_t: game.sim.clamp_i32(s[11], 0, game.sim.HURT_TICKS),
+```
+
+#### Contracts: `requires` and `ensures`
+
+Free functions can declare preconditions with `requires cond` and postconditions with `ensures { r => cond }`, where `r` is the return value. The reference is precise about what they are:
+
+- They're **runtime** contracts, not a general static proof system. A broken `requires` traps with `RequiresViolation` and blames the *caller*'s call site. A broken `ensures` traps with `EnsuresViolation` and blames the *function*. `ensures` is skipped when the function exits with `fail`.
+- Some obvious violations, such as an unsigned literal that breaks a `requires`, can be rejected at compile time.
+- The clauses must be pure and total: no effects, no recursion and no unbounded loops. Otherwise the compiler rejects them with `totality_violation`.
+- The compiler uses them as facts, so they can remove bounds checks inside the function body.
+- They aren't supported on trait methods, service operations or layers.
+
+The game doesn't use `requires` or `ensures` yet, and the reference only shows the clause syntax, not a complete function. So I'm not going to guess at a full example.
+
+#### Budgets, fuzzing and property testing
+
+The test runner has more verification built in:
+
+- `@budget(max_heap_allocs: 0)` on a test wrapper fails the test if the code allocates. `max_steps` and `max_buffer_copies` are enforced the same way.
+- `blood test --fuzz N` (or a time limit such as `--fuzz 30s`) fuzzes tests, with `--seed`, `--seeds` and `--trials` for repeatable runs, and `--replay TOKEN` to rerun a failure exactly. The game's design docs describe it as tape-driven and shrinking.
+- The first-party `verify` package does property tests, model checking and simulation.
+
+The game's design docs plan all three. The tick loop must be proven allocation-free with `@budget`, every protocol decoder will be fuzzed, and the loot and trade protocols will be written as `verify.Model`s and explored exhaustively for invariants like "an item has exactly one owner". None of that is in the code yet. What *is* there today are tests that check those properties by hand. The decoder tests feed every truncation and 2,000 seeded random byte strings to both decoders (shown in the testing section). The loot tests check the "exactly one owner" invariant directly, by trying both orders of two players racing for the same drop:
+
+```blood
+test "competing public pickups mint exactly once in either reactor order" {
+    for order in 0..2 {
+        let first = CharacterId { value: 2 + order }
+        let second = CharacterId { value: 3 - order }
+        // ... spawn a drop, then both players try to pick it up
+        assert loot.pickup(meadow, d.id, first, p, 310) == .PickedUp
+        assert loot.pickup(meadow, d.id, second, p, 310) == .Unavailable
+        assert loot.snapshot(meadow, first).inventory.len() == 1
+        assert loot.snapshot(meadow, second).inventory.is_empty()
+    }
+}
+```
+
+Two orders are easy to write by hand. Two hosts, two instances, crashes and lease expiry aren't, which is why the plan is to move to `verify.Model`.
+
+#### Comparing verification with Rust and C#
+
+**Rust** has `assert!` and `debug_assert!` (which is compiled out of release builds), but no built-in contracts or refinement types. The nearest to a refinement type is a newtype with a checked constructor:
+
+```rust
+pub struct Percent(u64);
+
+impl Percent {
+    pub fn new(n: u64) -> Option<Percent> {
+        (n <= 100).then_some(Percent(n))
+    }
+}
+```
+
+Unlike Blood's `where`, the compiler can't prove anything about it. Rust's verification lives in external tools, and some go further than Blood. Kani is a bounded model checker that proves properties of real Rust code. Prusti and Creusot are deductive verifiers with their own pre- and postcondition attributes. `proptest` and `quickcheck` do property testing, and `cargo fuzz` runs libFuzzer. Allocation budgets need a counting global allocator or a crate such as `dhat`. All of these are separate tools, so you have to choose them, configure them and keep them working.
+
+**C#** had Code Contracts (`Contract.Requires`, `Contract.Ensures` and `Contract.Invariant`) with a static checker. Its tooling was never brought to .NET Core, so on modern .NET those calls do nothing unless you add your own rewriter. Today you write guard clauses with `ArgumentOutOfRangeException` helpers such as `ThrowIfGreaterThan(n, 100)`, plus `Debug.Assert`. The strongest built-in analysis is nullable reference types: flow analysis that warns you about possible `null`s. It's useful, but it only produces warnings and doesn't prove anything. For property testing and fuzzing there are FsCheck, CsCheck and SharpFuzz, all third-party.
+
+To be fair to both, Blood's contracts are runtime checks, not proofs, and its model checking is a library. The difference is that the contracts are part of the language, and fuzzing, replay and budgets are built into `blood test`, so I don't need any extra tools to start.
 
 ### Loops that carry state, and `for ... else`
 
