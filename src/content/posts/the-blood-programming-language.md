@@ -13,11 +13,81 @@ image:
 
 ---
 
-I have been building a small browser-based multiplayer platformer in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language. What makes Blood interesting to me is that it **prioritises correctness and testability over compile time**. Integer overflow is checked in every build mode, including release. Effects are typed: every function declares the outside-world services it uses and the failures it can raise, and a test can swap in different handlers. A package has to say which capabilities, like the network or the file system, it and each of its dependencies may use. Tests sit next to the code as first-class syntax, and verification is built in, through refinement types, `requires` and `ensures` contracts, allocation budgets and a fuzzing test runner. All of that is extra work for the compiler. The toolchain responds by caching what it has already checked and running only the tests a change can affect, rather than by cutting the checks. I haven't benchmarked Blood's compiler against `rustc` or `dotnet build`, so I can't give you numbers. But reading the language reference, it's clear where the trade-off sits.
+I have been building a small browser-based multiplayer platformer in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language. What makes Blood interesting to me is that it **prioritises correctness and testability over compile time**. Integer overflow is checked in every build mode, including release. Effects are typed: every function declares the outside-world services it uses and the failures it can raise, and a test can swap in different handlers. A package has to say which capabilities, like the network or the file system, it and each of its dependencies may use. Tests sit next to the code as first-class syntax, and verification is built in, through refinement types, `requires` and `ensures` contracts, allocation budgets and a fuzzing test runner. All of that is extra work for the compiler. The toolchain's answer, covered in the [first section](#only-re-checking-and-re-testing-what-changed), is to avoid repeating work rather than to cut the checks. I haven't benchmarked Blood's compiler against `rustc` or `dotnet build`, so I can't give you numbers. But reading the language reference, it's clear where the trade-off sits.
+
+The people building Blood have also been clear about the kind of ecosystem they want. Dax (@thdxr) put it like this:
+
+> to spell this out clearly, we are going to do everything for blood. everything you need will have a first party option
+>
+> this will all get tightly vertically integrated into hosting as well
+>
+> there are so many optimizations that become possible when you have this much control
+>
+> — [dax (@thdxr), 26 December 2026](https://x.com/thdxr/status/2136891712886972585)
+
+That puts Blood closer to .NET than to Rust. With .NET, Microsoft ships the base class library, ASP.NET Core, Entity Framework Core and the tooling around them, so there's usually a first-party answer to "what do I use for this?". Rust keeps its standard library small on purpose and leaves async runtimes, web frameworks and serialisation to community crates on crates.io, such as Tokio, Axum and Serde. Blood is almost the opposite of Clojure, whose community prefers small, independent libraries that you compose yourself, in the spirit of the Unix philosophy. Both approaches are reasonable. Blood's bet is that owning the whole stack lets the toolchain know enough to do things a loose collection of libraries can't. The caching in the next section and the capability model later on both depend on that kind of control.
 
 The two languages I use most are Rust and C#, so I'll compare each feature with them as I go. The Blood snippets come from the game, trimmed for length, unless I say otherwise. Where the game doesn't use a feature yet, I've taken the example from Blood's language reference or its bundled examples, and said so. The game is a private project, so I'm quoting it inline rather than linking to it. Blood is changing almost daily and has no backwards compatibility before 1.0, so treat the syntax as a snapshot of toolchain `0.0.26`.
 
 The game has a deterministic integer simulation (`game.sim`), a binary wire protocol (`game.protocol`), a WebAssembly client module and a native server (`game.gateway`) that talks to Postgres. The same simulation and protocol source compiles into both the browser and the server.
+
+### Only re-checking and re-testing what changed
+
+All that checking has to be paid for somewhere. Blood doesn't make the checks cheaper. It tries not to repeat them: the toolchain keeps a record of what it has already checked and tested, and after an edit it redoes only the work that edit could affect. I start with this because it shapes everything else: it's why I can afford the features in the rest of the post.
+
+#### The compiler and the store
+
+Blood is store-backed. Instead of starting from the files each time, `blood` keeps a store, by default in your user cache directory (`--db DIR` or `$BLOOD_DB` moves it). Edits you make on disk are synced into it, and it keeps the verdicts from earlier `check` and `test` runs. `check`, `test` and `build` never rewrite your source: files stay byte-for-byte as you left them. There's a `blood cache prune --max-gb N` to stop the store growing without limit.
+
+The reference stays quiet on most of the details. It doesn't say how fine-grained invalidation is, though there are hints: runtime traps name the function by hash (`#<fn hash>`), and the advice on splitting big tests talks about keeping "per-function compile, lint, and test work smaller". It also doesn't describe how code generation is cached. So I'll describe what the tools promise, not how they work inside.
+
+#### The test runner
+
+This is the part that changes my day. `blood test` with a source file doesn't run everything. It runs:
+
+- the file's sibling `*_tests.blood`;
+- the tests of that file's direct callers, one hop up the call graph;
+- if nothing matches, a wider set.
+
+It also skips tests whose results can't have changed. That's where [typed effects](#typed-effects-services-layers-and-needs) pay off a second time. A test that reaches only pure code is cacheable, so its earlier pass stands until something it depends on changes. A test that reaches a real host effect, such as the file system, the clock or stdout, is marked `HostEffectful` and runs every time. The rule is strict: even `str.clear()` was enough to taint one of my tests. If more than 500 tests are selected, you have to ask for that with `--all-reaching`, but cache hits don't count towards the limit.
+
+My inner loop is just `blood test`, which checks only the selected tests and what they reach. The full gate of `blood check`, `blood lint` and `blood build` waits until I'm done.
+
+#### What this means for CI
+
+The game's design docs make `check`, `lint` and `test` across the whole workspace the gate for every change. That stays reasonable only because tests whose results can't have changed are skipped. My local script keeps the store in a persistent Docker volume named after the toolchain version, so it survives between runs.
+
+The documentation stops there. It doesn't say whether a store can be copied to another machine or shared by CI runners, and there's no remote cache like `sccache`'s. My guess is that restoring the cache directory with your CI provider's cache step would work, the same as my volume, but I haven't tried it in hosted CI. Until I have, I'd treat a fresh runner as a cold start. `--frozen` keeps that run locked and offline.
+
+#### A worked example from the game
+
+Say I change `knock_speed` in `src/shared/sim/hurt.blood`, the function that sets how fast a player flies back when they're hit. Following the game's call graph:
+
+![Diagram of an edit to knock_speed in the game's simulation. Its callers Player.knock_from, Avatar.check_contact, Game.step and Layers.step are re-checked. hurt_tests and the gateway, layers and loot tests that step the world re-run. The 38 tests in sim_tests, protocol_tests, client_tests, progression_tests and the wasm smoke test never reach the edit and can be served from the cache.](/images/blood-affected-tests.svg)
+
+- `blood test src/shared/sim/hurt.blood` runs the two tests in `hurt_tests.blood`, plus tests one hop away in the call graph.
+- The full workspace gate re-runs the tests that reach the change: `hurt_tests`, plus the gateway, layers and loot tests that step the world, since `Layers.step` → `Game.step` → `Avatar.check_contact` → `Player.knock_from` → `knock_speed`.
+- 38 of the game's 62 tests can't reach `knock_speed`: the rest of the simulation tests, the protocol, the client and the WebAssembly smoke test. Their earlier passes still hold.
+
+This is my reading of the documented rules applied to the game's code, not a trace of a real run. It assumes the cache works per definition or per reach, and as I said above, the reference doesn't say which.
+
+#### Why this suits coding agents
+
+I work on this game with coding agents such as the GitHub Copilot app. An agent's loop is a tighter version of mine: make a small edit, check it, test it, read the output, and go again, often dozens of times in one task. That loop makes the test runner's behaviour matter much more:
+
+- **Less waiting, fewer tokens.** Every full run that re-runs unaffected tests costs wall-clock time, and its output costs context if the agent reads it. Scoping the run to what the edit reaches keeps both small.
+- **A clearer signal.** If only the tests that can see the change run, a failure is almost certainly about that change. The agent doesn't have to separate its own breakage from unrelated flaky or slow tests.
+- **Results it can trust.** A cached pass is only reused for a pure test, which can't depend on the clock, the network or the disk. A cached "green" isn't hiding a test that would fail on the next run for unrelated reasons.
+
+None of this is specific to agents, and it doesn't make the agent write better code. It just makes each turn of the loop cheaper and more relevant, and that adds up quickly when there are many turns.
+
+#### Compared with Rust
+
+**Rust** does incremental compilation within a crate. It's on by default for dev and test builds and off for release. `cargo` won't rebuild crates that haven't changed. But `cargo test` runs every test in the selected packages unless you pass a name filter, and it has no idea which tests an edit could affect. [`cargo-nextest`](https://nexte.st/) is a faster runner that runs tests in parallel processes. Its filtersets can pick tests by package, including packages that depend on a changed one (`rdeps(...)`), but that works at crate level, not function level. [`sccache`](https://github.com/mozilla/sccache) caches compiler output locally or in remote storage that CI runners share, which is something Blood doesn't document. It doesn't cache incrementally compiled crates, though, and nothing in the standard toolchain caches test *results*.
+
+#### Compared with C#
+
+**C#** builds are incremental at the project level: MSBuild skips targets whose outputs are newer than their inputs, but a change inside a project recompiles that project's assembly. `dotnet test` runs everything in the test projects unless you narrow it with `--filter` on name, category or trait, and choosing that filter is up to you. Change-based selection does exist, but in the tooling, not the language: Azure Pipelines' Visual Studio Test task has a "run only impacted tests" option (Test Impact Analysis), and Live Unit Testing in Visual Studio Enterprise re-runs the tests affected by an edit. Both are tied to a particular product. Blood builds the same idea into the default test command.
 
 ### Workspaces, packages and namespaces
 
@@ -203,7 +273,7 @@ test "fresh capture, clock, and env test layers" {
 
 Concurrency is an effect as well. Code that forks tasks `needs { std.tasks.Tasks }`, and a test can provide `Tasks.Deterministic`, which the docs describe as seeded cooperative scheduling, so a concurrent test runs the same way every time.
 
-The test runner tracks effects too. The reference says a test that reaches only pure code is cached, so it doesn't run again until something it depends on changes. A test that reaches a real host effect can't be cached. That gave me a practical reason to keep effects at the edges of the game.
+Effects also decide which tests can be cached: pure tests can, `HostEffectful` ones can't (see [the first section](#the-test-runner)). That gave me a practical reason to keep effects at the edges of the game.
 
 Effects are also banned in places where they'd be surprising. A `match` guard can't call a function with `needs`, and contract clauses (below) must be pure.
 
@@ -313,11 +383,11 @@ test "every truncation of a snapshot is malformed, never a trap" {
 }
 ```
 
-`blood test` doesn't just run everything. Given a source file, it runs that file's sibling tests plus tests for its direct callers, and it skips tests whose results can't have changed since the last run. Most of my edit loop is `blood test`, with `blood check` and `blood lint` saved for the end.
+`blood test` picks which tests to run from what you changed, as described in [the first section](#only-re-checking-and-re-testing-what-changed).
 
-**Rust**'s `#[test]` functions in a `#[cfg(test)] mod tests` are similar in spirit, sitting beside the code with access to private items. The differences are test names (Rust uses identifiers), `assert_eq!` versus plain `assert`, and that `cargo test` reruns everything in the crate.
+**Rust**'s `#[test]` functions in a `#[cfg(test)] mod tests` are similar in spirit, sitting beside the code with access to private items. The differences are test names (Rust uses identifiers) and `assert_eq!` versus plain `assert`.
 
-**C#** usually puts tests in a separate project with xUnit, NUnit or MSTest. That means test-only `InternalsVisibleTo`, an assertion library for good failure messages, and `dotnet test` running the whole project unless you filter it. Its tooling, such as IDE test explorers, coverage and mature mocking libraries, is far ahead of Blood's.
+**C#** usually puts tests in a separate project with xUnit, NUnit or MSTest. That means test-only `InternalsVisibleTo` and an assertion library for good failure messages. Its tooling, such as IDE test explorers, coverage and mature mocking libraries, is far ahead of Blood's.
 
 #### Combinatorial tests
 
@@ -402,7 +472,7 @@ public void EnemyRoundTrips(
 
 xUnit has no combinatorial attribute built in. You'd use a `[Theory]` with `[MemberData]` that builds the cross-product with LINQ, or the community `Xunit.Combinatorial` package.
 
-On this one, Rust and C# are ahead. Both report each combination as a separate test, which makes a failure easier to find, and neither needs the pyramid of loops. Blood's advantage is elsewhere: the test caching and `--seeds`/`--fuzz` described below.
+On this one, Rust and C# are ahead. Both report each combination as a separate test, which makes a failure easier to find, and neither needs the pyramid of loops. Blood's advantage is elsewhere: [test caching](#the-test-runner) and the `--seeds`/`--fuzz` described below.
 
 ### Ownership without a garbage collector
 
@@ -673,7 +743,7 @@ Blood isn't a free lunch:
 
 - **It's pre-alpha.** Syntax changes between releases, and some of the crypto and TLS packages are explicitly unaudited. I pin the toolchain and upgrade on purpose.
 - **Windows support is experimental**, so I build and test in Linux containers.
-- **The checks have a cost.** Overflow checks in release, enforced service and capability rows, and fail-closed privacy rules all give the compiler more work and give you more to write. The toolchain's answer is caching and running only affected tests, not fewer checks. If fast cold builds are your top priority, Rust and Blood both make you wait for the checking, and C# will feel quicker.
+- **The checks have a cost.** Overflow checks in release, enforced service and capability rows, and fail-closed privacy rules all give the compiler more work and give you more to write. The toolchain's answer is [re-checking and re-testing only what changed](#only-re-checking-and-re-testing-what-changed), not fewer checks, and on a fresh CI runner, without a restored store, that doesn't help yet. If fast cold builds are your top priority, Rust and Blood both make you wait for the checking, and C# will feel quicker.
 - **The ecosystem is small.** Blood ships a surprising number of first-party packages, including `http`, `pg`, JSON and property testing. But you won't find the depth of crates.io or NuGet, or the IDE support of Rust Analyzer or Rider.
 
 What keeps me writing Blood for this project is that the language makes the things I already value structural. In C#, I *choose* to inject the clock and write the tests. In Rust, I *choose* to turn on overflow checks. In Blood, the default is the careful option, and the compiler won't let me forget it.
