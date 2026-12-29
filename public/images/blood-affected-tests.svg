@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="900" viewBox="0 0 640 900" role="img" aria-labelledby="title desc" font-family="'Open Sans', system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="title">Edit one function, re-check only what reaches it</title>
+  <desc id="desc">Changing knock_speed in the game's simulation. Its callers, Player.knock_from, Avatar.check_contact and the gateway's Game.step and Layers.step, are re-checked. Tests that reach the edit re-run: hurt_tests and the gateway, layers and loot tests that step the world. The 38 tests in sim_tests, protocol_tests, client_tests, progression_tests and the wasm smoke test never reach it, so they can be served from the cache.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#adb4bf"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="640" height="900" rx="18" fill="#181a1f"/>
+
+  <text x="32" y="52" font-size="22" font-weight="700" fill="#edeff2">Edit one function, re-check what reaches it</text>
+  <text x="32" y="84" font-size="18" fill="#adb4bf">Changing knock_speed in the game's simulation</text>
+
+  <!-- Call chain, from the edit outwards -->
+  <g font-size="20">
+    <rect x="32" y="112" width="576" height="70" rx="12" fill="#3a2a1a" stroke="#f0a35e" stroke-width="2.5"/>
+    <text x="52" y="142" font-weight="700" fill="#f0a35e" font-size="15" letter-spacing="1.5">EDITED</text>
+    <text x="52" y="168" fill="#edeff2" font-family="ui-monospace, 'Cascadia Code', Consolas, monospace">knock_speed</text>
+    <text x="588" y="168" text-anchor="end" fill="#adb4bf" font-size="17">sim/hurt.blood</text>
+
+    <line x1="320" y1="184" x2="320" y2="210" stroke="#adb4bf" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="32" y="214" width="576" height="56" rx="12" fill="#1f2a3d" stroke="#8db2ff" stroke-width="2"/>
+    <text x="52" y="249" fill="#edeff2" font-family="ui-monospace, 'Cascadia Code', Consolas, monospace">Player.knock_from</text>
+    <text x="588" y="249" text-anchor="end" fill="#adb4bf" font-size="17">sim/hurt.blood</text>
+
+    <line x1="320" y1="272" x2="320" y2="298" stroke="#adb4bf" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="32" y="302" width="576" height="56" rx="12" fill="#1f2a3d" stroke="#8db2ff" stroke-width="2"/>
+    <text x="52" y="337" fill="#edeff2" font-family="ui-monospace, 'Cascadia Code', Consolas, monospace">Avatar.check_contact</text>
+    <text x="588" y="337" text-anchor="end" fill="#adb4bf" font-size="17">gateway</text>
+
+    <line x1="320" y1="360" x2="320" y2="386" stroke="#adb4bf" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <rect x="32" y="390" width="576" height="56" rx="12" fill="#1f2a3d" stroke="#8db2ff" stroke-width="2"/>
+    <text x="52" y="425" fill="#edeff2" font-family="ui-monospace, 'Cascadia Code', Consolas, monospace">Game.step → Layers.step</text>
+    <text x="588" y="425" text-anchor="end" fill="#adb4bf" font-size="17">gateway</text>
+  </g>
+  <text x="32" y="476" font-size="16" fill="#adb4bf">Each arrow points from a function to one of its callers.</text>
+
+  <!-- Tests that re-run -->
+  <rect x="32" y="498" width="576" height="146" rx="12" fill="#1f2a3d" stroke="#8db2ff" stroke-width="2"/>
+  <text x="52" y="530" font-size="15" font-weight="700" fill="#8db2ff" letter-spacing="1.5">RE-RUN: THEY REACH THE EDIT</text>
+  <g font-size="19" fill="#edeff2">
+    <text x="52" y="566"><tspan font-family="ui-monospace, 'Cascadia Code', Consolas, monospace">hurt_tests</tspan><tspan fill="#adb4bf"> (2 tests)</tspan></text>
+    <text x="52" y="598">Gateway, layers and loot tests</text>
+    <text x="52" y="626" fill="#adb4bf" font-size="17">that step the world, through Layers.step</text>
+  </g>
+
+  <!-- Tests served from the cache -->
+  <rect x="32" y="664" width="576" height="176" rx="12" fill="#1a2a22" stroke="#7ccf9a" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="52" y="696" font-size="15" font-weight="700" fill="#7ccf9a" letter-spacing="1.5">CACHED: THEY NEVER REACH IT</text>
+  <g font-size="19" fill="#edeff2" font-family="ui-monospace, 'Cascadia Code', Consolas, monospace">
+    <text x="52" y="732">sim_tests <tspan fill="#adb4bf" font-family="'Open Sans', system-ui, sans-serif">17</tspan></text>
+    <text x="330" y="732">protocol_tests <tspan fill="#adb4bf" font-family="'Open Sans', system-ui, sans-serif">13</tspan></text>
+    <text x="52" y="766">client_tests <tspan fill="#adb4bf" font-family="'Open Sans', system-ui, sans-serif">5</tspan></text>
+    <text x="330" y="766">progression_tests <tspan fill="#adb4bf" font-family="'Open Sans', system-ui, sans-serif">2</tspan></text>
+    <text x="52" y="800">wasm smoke <tspan fill="#adb4bf" font-family="'Open Sans', system-ui, sans-serif">1</tspan></text>
+  </g>
+  <text x="588" y="820" text-anchor="end" font-size="19" font-weight="700" fill="#7ccf9a">38 of 62 tests skipped</text>
+
+  <text x="32" y="872" font-size="15" fill="#adb4bf">From the documented rules and the game's call graph, not a measured run.</text>
+</svg>
