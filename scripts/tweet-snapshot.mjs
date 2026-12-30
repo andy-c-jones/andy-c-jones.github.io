@@ -104,12 +104,17 @@ async function fromFxTwitter() {
 async function fromOEmbed() {
     const url = `https://publish.twitter.com/oembed?omit_script=1&dnt=true&url=${encodeURIComponent(`https://x.com/${urlHandle ?? "i"}/status/${id}`)}`;
     const data = await getJson(url);
-    const paragraph = data.html?.match(/<p[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
-    const text = paragraph
+    const html = data.html?.match(/<p[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
+    const paragraph = html
         .replace(/<br\s*\/?>/gi, "\n")
         .replace(/<a [^>]*>pic\.(?:twitter|x)\.com\/[^<]*<\/a>/gi, "")
-        .replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/gi, (_, href, label) => /^[@#]/.test(label) ? label : decodeEntities(href))
-        .replace(/<[^>]+>/g, "");
+        .replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/gi, (_, href, label) => /^[@#]/.test(label) ? label : decodeEntities(href));
+    // Strip remaining tags until none are left, so nested input like "<<b>script>" can't leave a tag behind.
+    let text = paragraph;
+    for (let previous; previous !== text;) {
+        previous = text;
+        text = text.replace(/<[^>]*>/g, "");
+    }
     return {
         authorName: data.author_name,
         authorHandle: data.author_url?.match(/\/([A-Za-z0-9_]{1,15})\/?$/)?.[1] ?? urlHandle,
