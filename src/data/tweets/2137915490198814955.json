@@ -1,0 +1,19 @@
+{
+  "id": "2137915490198814955",
+  "url": "https://x.com/_skris/status/2137915490198814955",
+  "authorName": "Sai Krishna ⚡️ Superblog.ai",
+  "authorHandle": "_skris",
+  "authorAvatar": "/images/tweets/2137915490198814955/avatar.jpg",
+  "text": "Postman is 479 MB\nMine is 1.7 MB\n\nBoth send API requests. Both open your Postman collections.\n\nI built it in Blood, and it idles at 59 MB of RAM instead of about 400 MB.\n\nMeet Transfuse \uD83E\uDE78",
+  "createdAt": "2026-12-29T14:15:48Z",
+  "media": [
+    {
+      "type": "video",
+      "src": "/images/tweets/2137915490198814955/1.jpg",
+      "width": 1920,
+      "height": 1080,
+      "alt": ""
+    }
+  ],
+  "fetchedAt": "2026-12-30T14:37:18Z"
+}
