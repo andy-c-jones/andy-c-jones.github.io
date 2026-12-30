@@ -17,13 +17,7 @@ I have been building a small browser-based multiplayer platformer in [Blood](htt
 
 The people building Blood (the folks at Anomaly) have also been clear about the kind of ecosystem they want. Dax (@thdxr) put it like this:
 
-> to spell this out clearly, we are going to do everything for blood. everything you need will have a first party option
->
-> this will all get tightly vertically integrated into hosting as well
->
-> there are so many optimizations that become possible when you have this much control
->
-> — [dax (@thdxr), 26 December 2026](https://x.com/thdxr/status/2136891712886972585)
+[Tweet](<tweet:https://x.com/thdxr/status/2136891712886972585>)
 
 With .NET, Microsoft ships the base class library, ASP.NET Core, Entity Framework Core and the tooling around them, so there's usually a first-party answer to "what do I use for this?". Rust keeps its standard library small on purpose and leaves async runtimes, web frameworks and serialisation to community crates on crates.io, such as Tokio, Axum and Serde. Blood is almost the opposite of Clojure, whose community prefers small, independent libraries that you compose yourself, in the spirit of the Unix philosophy. I suppose the bet is that owning the whole stack lets the toolchain know enough to do things a loose collection of libraries can't and that AI makes the size of project they are undertaking possible. Before AI only a large company like Microsoft could even consider building the amount of ecosystem required themselves and even then they ended up purchasing in things like NuGet and Xamarin from the community where as I assume Anomaly would just make their own versions with AI agents.
 

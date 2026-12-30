@@ -1,5 +1,6 @@
 ---
 import { renderPostReferences } from "../utils/postReferences";
+import TweetCard from "./TweetCard.astro";
 
 interface Props {
     post: string;
@@ -14,6 +15,8 @@ const parts = await renderPostReferences(await Astro.slots.render("default"), po
 
 {parts.map((part) => "html" in part ? (
     <Fragment set:html={part.html} />
+) : "tweet" in part ? (
+    <TweetCard tweet={part.tweet} />
 ) : "app" in part ? (
     <fun-app-embed class="fun-embed">
         <div class="fun-embed__header">

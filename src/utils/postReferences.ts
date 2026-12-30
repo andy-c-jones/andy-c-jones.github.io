@@ -3,6 +3,7 @@ import { funPages } from "../data/fun-pages";
 import { formatJournalDate, getJournalSourceCredit, getJournalThumbnail, journalSourceLabels, parseHttpsUrl } from "./journal";
 import { getJournalEntries, journalSourceAnchor } from "./journalEntries";
 import { markdownPreview } from "./markdownPreview";
+import { getTweetId, getTweetSnapshot, type TweetSnapshot } from "./tweets";
 
 type Card = {
     href: string;
@@ -15,17 +16,25 @@ type Card = {
     meta?: string;
 };
 
-type Part = { html: string } | { card: Card } | { app: { href: string; title: string } };
+type Part = { html: string } | { card: Card } | { app: { href: string; title: string } } | { tweet: TweetSnapshot };
 
 function widgetLink(node: HastNode) {
     return node.type === "element" && node.tagName === "a"
-        && typeof node.properties?.href === "string" && /^(journal|fun):/.test(node.properties.href)
+        && typeof node.properties?.href === "string" && /^(journal|fun|tweet):/.test(node.properties.href)
         ? node.properties.href
         : undefined;
 }
 
 function containsWidgetLink(node: HastNode): boolean {
     return !!widgetLink(node) || ("children" in node && node.children.some(containsWidgetLink));
+}
+
+const warnedTweets = new Set<string>();
+function warnMissingTweet(post: string, url: string, id: string) {
+    const key = `${post}:${id}`;
+    if (warnedTweets.has(key)) return;
+    warnedTweets.add(key);
+    console.warn(`[tweets] Post "${post}" quotes ${url}, but src/data/tweets/${id}.json doesn't exist, so it renders as a link card. Run: npm run tweet:snapshot -- ${url}`);
 }
 
 type RenderOptions = { idPrefix?: string; demoteHeadings?: boolean };
@@ -47,7 +56,7 @@ function scopeNode(node: HastNode, { idPrefix = "", demoteHeadings }: RenderOpti
 
 export async function renderPostReferences(html: string, post: string, options: RenderOptions = {}): Promise<Part[]> {
     const scoped = !!(options.idPrefix || options.demoteHeadings);
-    if (!scoped && !/journal:|fun:/.test(html)) return [{ html }];
+    if (!scoped && !/journal:|fun:|tweet:/.test(html)) return [{ html }];
     const root = htmlToHast(html, { fragment: true });
     if (scoped) scopeNode(root, options);
     if (root.type !== "root" || !containsWidgetLink(root)) return [{ html: scoped && root.type === "root" ? hastToHtml(root.children) : html }];
@@ -65,9 +74,26 @@ export async function renderPostReferences(html: string, post: string, options: 
             : undefined;
         if (!href) {
             if (containsWidgetLink(node)) {
-                throw new Error(`Widget reference in post "${post}": Put each journal or Fun link in its own Markdown paragraph.`);
+                throw new Error(`Widget reference in post "${post}": Put each journal, Fun or tweet link in its own Markdown paragraph.`);
             }
             markup.push(node);
+            continue;
+        }
+
+        if (href.startsWith("tweet:")) {
+            const url = href.slice("tweet:".length);
+            const id = getTweetId(url);
+            if (!id) throw new Error(`Tweet reference in post "${post}": "${href}" must use tweet:https://x.com/<handle>/status/<id>.`);
+            const tweet = await getTweetSnapshot(url);
+            parts.push({ html: hastToHtml(markup) });
+            markup = [];
+            if (tweet) {
+                parts.push({ tweet });
+            } else {
+                warnMissingTweet(post, url, id);
+                const handle = parseHttpsUrl(url)?.pathname.split("/")[1];
+                parts.push({ card: { href: url, title: "View this post on X", label: "Post on X", credit: handle && !/^i$/.test(handle) ? `@${handle}` : undefined, thumbnail: null } });
+            }
             continue;
         }
 

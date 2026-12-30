@@ -36,6 +36,7 @@ export const journalSourceLabels = {
     music: "Music",
     book: "Book",
     article: "Article",
+    tweet: "Post on X",
 };
 
 export function getJournalSourceCredit({ creator, url }: { creator?: string; url: string }) {

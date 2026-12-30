@@ -5,6 +5,8 @@ dist/
 .astro/
 .cache/
 /src/content/journal/.mock/
+/src/data/tweets/.mock/
+/public/images/tweets/.mock/
 /src/content/posts/journal-reference-demo.md
 /src/content/posts/fun-widget-demo.md
 
