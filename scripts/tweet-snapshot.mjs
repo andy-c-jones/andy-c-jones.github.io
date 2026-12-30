@@ -1,19 +1,20 @@
 // Saves a tweet as a local snapshot the site can render without loading anything from X:
-//   npm run tweet:snapshot -- https://x.com/<handle>/status/<id> [--no-third-party] [--mock]
+//   npm run tweet:snapshot -- https://x.com/<handle>/status/<id> [--fxtwitter] [--mock]
 // Writes src/data/tweets/<id>.json and downloads the avatar and media to public/images/tweets/<id>/.
-// Sources, in order: X's syndication endpoint (as used by react-tweet), the public FxTwitter API
-// (skipped with --no-third-party), then X's oEmbed endpoint, which only has text, author and date.
+// Sources, in order: X's syndication endpoint (as used by react-tweet), then X's oEmbed endpoint, which
+// only has text, author and date. --fxtwitter opts in to the third-party FxTwitter API between the two,
+// for when syndication is unavailable but you still want the avatar and media.
 // --mock writes to the git-ignored src/data/tweets/.mock/ and public/images/tweets/.mock/ for dev previews.
 import { mkdir, rm, writeFile } from "node:fs/promises";
 
 const args = process.argv.slice(2);
-const flags = new Set(["--no-third-party", "--mock"]);
-const noThirdParty = args.includes("--no-third-party");
+const flags = new Set(["--fxtwitter", "--mock"]);
+const useFxTwitter = args.includes("--fxtwitter");
 const mock = args.includes("--mock");
 const input = args.find((arg) => !arg.startsWith("--"));
 const parsed = input && parseTweetUrl(input);
 if (!parsed || args.filter((arg) => !arg.startsWith("--")).length !== 1 || args.some((arg) => arg.startsWith("--") && !flags.has(arg))) {
-    console.error("Usage: npm run tweet:snapshot -- https://x.com/<handle>/status/<id> [--no-third-party] [--mock]");
+    console.error("Usage: npm run tweet:snapshot -- https://x.com/<handle>/status/<id> [--fxtwitter] [--mock]");
     process.exit(1);
 }
 
@@ -130,7 +131,7 @@ async function download(url, name) {
     return `${imagePath}${file}`;
 }
 
-const sources = [["X syndication", fromSyndication], ...(noThirdParty ? [] : [["FxTwitter", fromFxTwitter]]), ["X oEmbed", fromOEmbed]];
+const sources = [["X syndication", fromSyndication], ...(useFxTwitter ? [["FxTwitter", fromFxTwitter]] : []), ["X oEmbed", fromOEmbed]];
 let tweet;
 for (const [name, fetcher] of sources) {
     try {
@@ -145,7 +146,7 @@ if (!tweet?.authorHandle) {
     console.error(`Couldn't fetch ${input}. Check the URL, or that the post is public.`);
     process.exit(1);
 }
-if (!tweet.media.length && tweet.avatarUrl === undefined) console.warn("Only oEmbed data was available: no avatar or media were saved.");
+if (!tweet.media.length && tweet.avatarUrl === undefined) console.warn(`Only oEmbed data was available: no avatar or media were saved.${useFxTwitter ? "" : " Retry with --fxtwitter to fetch them from the third-party FxTwitter API."}`);
 
 await rm(imageDir, { recursive: true, force: true });
 await mkdir(imageDir, { recursive: true });

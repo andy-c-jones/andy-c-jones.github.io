@@ -78,7 +78,7 @@ Journal days use a source with `type: "tweet"` (see above). Both look up `src/da
 npm run tweet:snapshot -- https://x.com/<handle>/status/<id>
 ```
 
-This writes `src/data/tweets/<id>.json` and downloads the avatar and media to `public/images/tweets/<id>/` (`avatar.<ext>`, `1.<ext>`, ...); images are never hotlinked. It tries X's syndication endpoint (`cdn.syndication.twimg.com/tweet-result`, with react-tweet's token), then the public FxTwitter API (`api.fxtwitter.com`; skip it with `--no-third-party`), then X's oEmbed endpoint, which has only the text, author and date, so no avatar or media are saved. Commit both the JSON and the images. The Daily Journal app writes the same files.
+This writes `src/data/tweets/<id>.json` and downloads the avatar and media to `public/images/tweets/<id>/` (`avatar.<ext>`, `1.<ext>`, ...); images are never hotlinked. It tries X's syndication endpoint (`cdn.syndication.twimg.com/tweet-result`, with react-tweet's token), then falls back to X's oEmbed endpoint, which has only the text, author and date, so no avatar or media are saved. If syndication is unavailable and you want the avatar and media, add `--fxtwitter` to also try the third-party FxTwitter API (`api.fxtwitter.com`) before oEmbed. Commit both the JSON and the images. The Daily Journal app writes the same files.
 
 Snapshot format:
 
