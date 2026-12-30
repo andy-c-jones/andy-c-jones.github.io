@@ -53,7 +53,7 @@
     class PostImages extends HTMLElement {
         connectedCallback() {
             for (const img of this.querySelectorAll("img")) {
-                if (img.closest("button, fun-app-embed, .journal-reference, .post-image-linked")) continue;
+                if (img.closest("button, fun-app-embed, tweet-card, .journal-reference, .post-image-linked")) continue;
                 const link = img.closest("a");
                 if (link) {
                     // A linked image keeps its link; a separate corner button opens the lightbox.

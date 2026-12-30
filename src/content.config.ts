@@ -46,7 +46,7 @@ const journalSchema = z.strictObject({
   date: journalDate,
   title: z.string().trim().optional().transform((title) => title || undefined),
   sources: z.array(z.strictObject({
-    type: z.enum(["youtube", "podcast", "music", "book", "article"]),
+    type: z.enum(["youtube", "podcast", "music", "book", "article", "tweet"]),
     title: z.string().trim().min(1),
     url: httpsUrl,
     thumbnailUrl: httpsUrl.optional(),
@@ -86,4 +86,52 @@ const journalMock = defineCollection({
   schema: journalSchema,
 });
 
-export const collections = { books, posts, journal, journalMock };
+// Saved tweet snapshots (src/data/tweets/<id>.json), written by `npm run tweet:snapshot`. Media is local, never hotlinked.
+const sitePath = (prefix: string) => z.string().refine((value) => value.startsWith(prefix) && !value.includes(".."), `Expected a site path under ${prefix}`);
+const tweetSchema = z.object({
+  id: z.string().regex(/^\d{1,20}$/),
+  url: z.string().regex(/^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/\d{1,20}$/, "Expected a canonical https://x.com/<handle>/status/<id> URL."),
+  authorName: z.string().trim().min(1),
+  authorHandle: z.string().regex(/^[A-Za-z0-9_]{1,15}$/),
+  authorAvatar: sitePath("/images/tweets/").optional(),
+  text: z.string(),
+  createdAt: z.iso.datetime({ offset: true }),
+  media: z.array(z.object({
+    type: z.enum(["photo", "video", "animated_gif"]),
+    src: sitePath("/images/tweets/"),
+    // 0 means the size is unknown.
+    width: z.number().int().nonnegative(),
+    height: z.number().int().nonnegative(),
+    alt: z.string().optional(),
+  })).default([]),
+  fetchedAt: z.iso.datetime({ offset: true }),
+}).refine((tweet) => tweet.url.endsWith(`/status/${tweet.id}`), "The url must end with /status/<id>.");
+
+function tweetLoader(base: string) {
+  return glob({
+    base,
+    pattern: "*.json",
+    generateId: ({ entry, data }) => {
+      if (typeof data.id !== "string" || entry !== `${data.id}.json`) {
+        throw new Error(`Tweet snapshot ${entry} must be named <id>.json and match its "id".`);
+      }
+      return data.id;
+    },
+  });
+}
+
+const tweets = defineCollection({ loader: tweetLoader("./src/data/tweets"), schema: tweetSchema });
+
+const tweetMockLoader = tweetLoader("./src/data/tweets/.mock");
+const tweetsMock = defineCollection({
+  loader: {
+    name: "dev-tweet-mock",
+    async load(context) {
+      if (import.meta.env.DEV) await tweetMockLoader.load(context);
+      else context.store.clear();
+    },
+  },
+  schema: tweetSchema,
+});
+
+export const collections = { books, posts, journal, journalMock, tweets, tweetsMock };

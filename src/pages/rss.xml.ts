@@ -6,6 +6,7 @@ import { getEntrySlug } from "../utils/content";
 import { getFeedItems, type FeedItem } from "../utils/feed";
 import { getJournalSourceCredit, getJournalThumbnail, journalSourceLabels } from "../utils/journal";
 import { renderPostReferences } from "../utils/postReferences";
+import { formatTweetDate, getTweetSnapshot, getTweetTextParts, type TweetSnapshot } from "../utils/tweets";
 
 const escape = (text: string) =>
     text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -41,6 +42,7 @@ async function postContent(item: Extract<FeedItem, { type: "Post" }>) {
     const parts = await renderPostReferences(post.rendered?.html ?? "", getEntrySlug(post));
     const body = parts.map((part) => {
         if ("html" in part) return part.html;
+        if ("tweet" in part) return tweetHtml(part.tweet);
         if ("app" in part) {
             return `<p><a href="${escape(part.app.href)}">Open ${escape(part.app.title)}</a> (interactive project on darkpeak.dev)</p>`;
         }
@@ -53,14 +55,30 @@ async function postContent(item: Extract<FeedItem, { type: "Post" }>) {
     return `<p><img src="${escape(image.url)}" alt="${escape(image.alt)}"></p>${body.join("")}`;
 }
 
+// Static tweet for readers: quoted text with links, photos or video posters linked to the post, and a link to X.
+function tweetHtml(tweet: TweetSnapshot) {
+    const text = getTweetTextParts(tweet.text)
+        .map((part) => "href" in part ? `<a href="${escape(part.href)}">${escape(part.text)}</a>` : escape(part.text).replace(/\n/g, "<br>"))
+        .join("");
+    const media = tweet.media.slice(0, 4).map((item) => {
+        const alt = item.alt || (item.type === "photo" ? "" : "Video poster");
+        const image = `<a href="${escape(tweet.url)}"><img src="${escape(item.src)}" alt="${escape(alt)}"${item.width > 0 && item.height > 0 ? ` width="${item.width}" height="${item.height}"` : ""}></a>`;
+        return item.type === "photo" ? `<p>${image}</p>` : `<p>${image}<br><a href="${escape(tweet.url)}">&#9654; Watch the ${item.type === "animated_gif" ? "GIF" : "video"} on X</a></p>`;
+    }).join("");
+    return `<blockquote>${text ? `<p>${text}</p>` : ""}${media}`
+        + `<p>&mdash; ${escape(tweet.authorName)} (@${escape(tweet.authorHandle)}), `
+        + `<a href="${escape(tweet.url)}">${escape(formatTweetDate(tweet.createdAt))} &middot; View on X</a></p></blockquote>`;
+}
+
 function noteParagraphs(note: string) {
     return note.split(/\n\s*\n/).map((paragraph) => `<p>${escape(paragraph.trim()).replace(/\n/g, "<br>")}</p>`).join("");
 }
 
-function journalContent(item: Extract<FeedItem, { type: "Journal" }>) {
+async function journalContent(item: Extract<FeedItem, { type: "Journal" }>) {
     const { entry } = item;
     const reflection = micromark(entry.body ?? "", { allowDangerousHtml: false, allowDangerousProtocol: false });
-    const sources = entry.data.sources.map((source) => {
+    const tweets = await Promise.all(entry.data.sources.map((source) => source.type === "tweet" ? getTweetSnapshot(source.url) : undefined));
+    const sources = entry.data.sources.map((source, index) => {
         const thumbnail = getJournalThumbnail(source);
         const url = escape(source.url);
         return `<li>`
@@ -68,6 +86,7 @@ function journalContent(item: Extract<FeedItem, { type: "Journal" }>) {
             + `<p><strong>${escape(journalSourceLabels[source.type])}:</strong> <a href="${url}">${escape(source.title)}</a>`
             + ` &middot; ${escape(getJournalSourceCredit(source))}</p>`
             + (source.note ? `<blockquote><p><em>What it sparked:</em></p>${noteParagraphs(source.note)}</blockquote>` : "")
+            + (tweets[index] ? tweetHtml(tweets[index]) : "")
             + `</li>`;
     });
     return reflection
@@ -87,7 +106,7 @@ export async function GET(context: APIContext) {
         customData: `<language>en-gb</language><atom:link href="${feedUrl}" rel="self" type="application/rss+xml"/>`,
         items: await Promise.all(items.map(async (item) => {
             const link = new URL(item.href, site).href;
-            const content = item.type === "Post" ? await postContent(item) : journalContent(item);
+            const content = item.type === "Post" ? await postContent(item) : await journalContent(item);
             return {
                 title: item.title ?? item.dateLabel,
                 link,

@@ -1,6 +1,8 @@
 ---
 import type { CollectionEntry } from "astro:content";
 import { getJournalSourceCredit, getJournalThumbnail, getSpotifyEpisodeId, getSpotifyMusic, getYouTubeVideoId, journalSourceLabels } from "../utils/journal";
+import { getTweetSnapshot } from "../utils/tweets";
+import TweetCard from "./TweetCard.astro";
 
 interface Props {
     source: CollectionEntry<"journal">["data"]["sources"][number];
@@ -19,6 +21,7 @@ const spotify = episodeId
     : music
         ? { src: `https://open.spotify.com/embed/${music.kind}/${music.id}`, height: music.kind === "track" ? 152 : 352 }
         : null;
+const tweet = type === "tweet" ? await getTweetSnapshot(url) : undefined;
 const thumbnail = getJournalThumbnail(source);
 const actions = {
     youtube: "Watch on YouTube",
@@ -26,6 +29,7 @@ const actions = {
     music: music ? "Listen on Spotify" : "Listen",
     book: "Find this book",
     article: "Read article",
+    tweet: "View on X",
 };
 ---
 
@@ -61,6 +65,11 @@ const actions = {
         <div class="source__note">
             <span class="profile__eyebrow">What it sparked</span>
             <p>{note}</p>
+        </div>
+    )}
+    {tweet && (
+        <div class="source__tweet">
+            <TweetCard tweet={tweet} />
         </div>
     )}
     {spotify && (
@@ -260,6 +269,10 @@ const actions = {
 
     .video :global(iframe) {
         border: 0;
+    }
+
+    .source__tweet {
+        padding: 0 clamp(0.75rem, 3vw, 1rem) 0.25rem;
     }
 
     .spotify-embed {
